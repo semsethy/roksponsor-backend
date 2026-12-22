@@ -108,3 +108,35 @@ def clean(v: Any) -> Any:
     if isinstance(v, decimal.Decimal):
         return float(v)
     return v
+
+
+def describe_url(url: str) -> str:
+    """Where DATABASE_URL points, without the password: user@host:port/db (for /health)."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(url)
+        return f"{u.username or '?'}@{u.hostname or '?'}:{u.port or 5432}{u.path or ''}"
+    except Exception:
+        return "DATABASE_URL isn't a valid postgresql:// address"
+
+
+async def diagnose(url: str) -> str | None:
+    """One plain connection attempt, to report the real reason a connection fails (wrong password, unknown host…)."""
+    try:
+        c = await AsyncConnection.connect(url, connect_timeout=6, prepare_threshold=None)
+        await c.close()
+        return None
+    except Exception as e:
+        msg = " ".join(str(e).split())[:300]
+        hints = [
+            ("password authentication failed", "The password in DATABASE_URL is wrong. Reset it in Supabase (Project Settings → Database) and paste the new one."),
+            ("Tenant or user not found", "The user name or host doesn't match your project. Copy the Transaction pooler string again from Supabase → Connect."),
+            ("could not translate host name", "The host name is wrong. Copy the Transaction pooler string again from Supabase → Connect."),
+            ("Network is unreachable", "This is the IPv6-only direct address (db.<ref>.supabase.co). Use the Transaction pooler string (…pooler.supabase.com:6543)."),
+            ("[YOUR-PASSWORD]", "Replace [YOUR-PASSWORD] in DATABASE_URL with your database password (without the brackets)."),
+            ("invalid", "DATABASE_URL isn't a valid address. If your password has symbols like @ # / ? %, reset it to letters and numbers only, or URL-encode it."),
+        ]
+        for needle, hint in hints:
+            if needle.lower() in msg.lower() or (needle == "[YOUR-PASSWORD]" and "YOUR-PASSWORD" in url):
+                return f"{hint} ({type(e).__name__}: {msg})"
+        return f"{type(e).__name__}: {msg}"

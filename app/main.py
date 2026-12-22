@@ -112,13 +112,14 @@ async def root():
 
 @app.get("/health")
 async def health():
-    ok, why = False, "DATABASE_URL is not set"
+    ok, why, target = False, "DATABASE_URL is not set", None
     if settings.database_url:
+        target = db.describe_url(settings.database_url)
         try:
             ok, why = await db.val("select true"), ""
         except Exception as e:
-            ok, why = False, f"{type(e).__name__}: {str(e)[:200]}"
-    return {"ok": bool(ok), "database": bool(ok), **({"database_error": why} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
+            ok, why = False, await db.diagnose(settings.database_url) or f"{type(e).__name__}: {str(e)[:200]}"
+    return {"ok": bool(ok), "database": bool(ok), **({"database_error": why, "database_target": target} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
             "gemini": bool(settings.gemini_api_key), "telegram": bool(settings.telegram_bot_token), "worker_in_api": settings.worker_in_api}
 
 
