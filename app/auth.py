@@ -63,7 +63,22 @@ def dev_token(user_id: str, email: str, hours: int = 12) -> str:
                        "iat": now, "exp": now + hours * 3600}, settings.dev_jwt_secret, algorithm="HS256")
 
 
+_seen: dict[str, tuple[float, "User"]] = {}   # token → (checked until, user): a checked sign-in is reused for a minute
+
+
 async def verify_token(token: str) -> User:
+    hit = _seen.get(token)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    user = await _verify(token)
+    if len(_seen) > 2000:
+        _seen.clear()
+    exp = jwt.decode(token, options={"verify_signature": False}).get("exp", 0)
+    _seen[token] = (min(time.time() + 60, exp or time.time() + 60), user)
+    return user
+
+
+async def _verify(token: str) -> User:
     try:
         header = jwt.get_unverified_header(token)
     except jwt.PyJWTError:
@@ -97,8 +112,18 @@ async def current_user(authorization: str = Header(default="")) -> User:
     return await verify_token(authorization[7:].strip())
 
 
+_profiles: dict[str, tuple[float, dict]] = {}   # user id → (until, profile): organization and role rarely change
+
+
 async def me_for(user: User) -> Me:
-    p = await db.one("select id, org_id, role::text as role, name, email from profiles where id = %s", (user.id,))
+    hit = _profiles.get(user.id)
+    p = hit[1] if hit and hit[0] > time.time() else None
+    if p is None:
+        p = await db.one("select id, org_id, role::text as role, name, email from profiles where id = %s", (user.id,))
+        if p:
+            if len(_profiles) > 2000:
+                _profiles.clear()
+            _profiles[user.id] = (time.time() + 30, p)
     if not p:
         raise HTTPException(403, "Your account has no organization yet. Sign up again, or ask us for help.")
     return Me(user_id=p["id"], org_id=p["org_id"], role=p["role"], name=p["name"], email=p["email"] or user.email, token=user.token)
