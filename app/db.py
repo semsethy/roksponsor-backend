@@ -37,7 +37,7 @@ async def open_pool(url: str | None = None) -> AsyncConnectionPool:
             raise RuntimeError("DATABASE_URL is not set")
         pool = AsyncConnectionPool(url, min_size=1, max_size=settings.db_pool_max, open=False,
                                    kwargs={"row_factory": dict_row, "autocommit": True, "prepare_threshold": None})
-        await pool.open(wait=True, timeout=20)
+        await pool.open(wait=True, timeout=8)
     return pool
 
 

@@ -290,13 +290,14 @@ def test_jobs_run_without_a_worker_through_tick_and_cron(api):
 
 
 def test_vercel_finds_the_backend_entrypoint():
-    """Vercel (Root Directory "backend") serves the FastAPI `app` from app/main.py; its config must point there."""
+    """Vercel serves the FastAPI `app` from index.py at the top of the repo; its config must point there."""
     import json
     import pathlib
     root = pathlib.Path(__file__).resolve().parents[1]
     cfg = json.loads((root / "vercel.json").read_text())
-    assert "app/main.py" in cfg["functions"] and cfg["crons"][0]["path"] == "/cron/tick"
-    from app.main import app
+    assert "index.py" in cfg["functions"] and cfg["crons"][0]["path"] == "/cron/tick"
+    import index
+    app = index.app
     assert {"/health", "/config", "/cron/tick", "/v1/jobs/tick", "/telegram/webhook"} <= {r.path for r in app.routes}
 
 

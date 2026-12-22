@@ -28,8 +28,8 @@ Browser ─► roksponsor-frontend (Vercel, static) ── /api/* ──► roks
    Before launch, hide them: `update settings set value = 'false' where key = 'demo_accounts';`
 
 ### 2. Vercel
-1. Push this repo to GitHub. `app/`, `vercel.json` and `requirements.txt` must be at the top of the repo.
-2. In Vercel, choose **Add New → Project** and import it. Leave **Root Directory** empty; Vercel detects FastAPI from `app/main.py`.
+1. Push this repo to GitHub. `index.py`, `app/`, `vercel.json` and `requirements.txt` must be at the top of the repo.
+2. In Vercel, choose **Add New → Project** and import it. Leave **Root Directory** empty; Vercel finds FastAPI in `index.py`.
 3. **Environment Variables** (each is explained in `.env.example`):
 
    | Name | Value |

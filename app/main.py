@@ -41,7 +41,11 @@ log = logging.getLogger("roksponsor.api")
 async def lifespan(_: FastAPI):
     stop, task = asyncio.Event(), None
     if settings.database_url:
-        await db.open_pool()
+        try:  # a wrong DATABASE_URL must not stop the app from starting: /health then says database: false
+            await db.open_pool()
+        except Exception as e:
+            log.error("couldn't connect to the database: %s", e)
+            await db.close_pool()
         if settings.worker_in_api:
             task = asyncio.create_task(worker.loop(stop))
     yield
@@ -108,13 +112,13 @@ async def root():
 
 @app.get("/health")
 async def health():
-    ok = False
+    ok, why = False, "DATABASE_URL is not set"
     if settings.database_url:
         try:
-            ok = await db.val("select true")
-        except Exception:
-            ok = False
-    return {"ok": bool(ok), "database": bool(ok), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
+            ok, why = await db.val("select true"), ""
+        except Exception as e:
+            ok, why = False, f"{type(e).__name__}: {str(e)[:200]}"
+    return {"ok": bool(ok), "database": bool(ok), **({"database_error": why} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
             "gemini": bool(settings.gemini_api_key), "telegram": bool(settings.telegram_bot_token), "worker_in_api": settings.worker_in_api}
 
 
