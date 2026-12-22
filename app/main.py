@@ -33,6 +33,7 @@ from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody,
 from .services import accounts, catalog, money, requests, telegram
 from .services.common import fail
 
+STARTED = time.monotonic()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("roksponsor.api")
 
@@ -127,6 +128,7 @@ async def root():
 
 @app.get("/health")
 async def health():
+    reused = db.pool is not None and not db.pool.closed     # was a connection already open from an earlier request?
     ok, why, target = False, "DATABASE_URL is not set", None
     if settings.database_url:
         target = db.describe_url(settings.database_url)
@@ -136,7 +138,15 @@ async def health():
                 ok, why = False, "Connected, but the RokSponsor tables aren't there yet. Run database/schema.sql in Supabase → SQL Editor."
         except Exception as e:
             ok, why = False, await db.diagnose(settings.database_url) or f"{type(e).__name__}: {str(e)[:200]}"
-    return {"ok": bool(ok), "database": bool(ok), **({"database_error": why, "database_target": target} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
+    speed = {}
+    if ok:
+        import os
+        t0 = time.monotonic(); await db.val("select 1"); first = (time.monotonic() - t0) * 1000
+        t0 = time.monotonic(); await db.val("select 1"); second = (time.monotonic() - t0) * 1000
+        speed = {"speed": {"backend_region": os.getenv("VERCEL_REGION", "not on Vercel"), "database_host": (db.describe_url(settings.database_url).split("@")[-1]),
+                           "query_ms": round(second), "first_query_ms": round(first), "connection_reused": reused,
+                           "backend_warm_for_s": round(time.monotonic() - STARTED)}}
+    return {"ok": bool(ok), "database": bool(ok), **speed, **({"database_error": why, "database_target": target} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
             "gemini": bool(settings.gemini_api_key), "telegram": bool(settings.telegram_bot_token), "worker_in_api": settings.worker_in_api}
 
 
