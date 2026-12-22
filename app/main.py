@@ -1,0 +1,502 @@
+"""RokSponsor backend: FastAPI. The one place for business rules, AI, the Telegram bot and background work.
+
+    browser ──► Vercel (static frontend; /api/* is forwarded here) ──► FastAPI
+                                                                       ├─ services/   business rules (requests, credits, plans…)
+                                                                       ├─ graphs/     LangGraph steps for AI features
+                                                                       ├─ agents/     matching, screening, follow-ups (run by the worker)
+                                                                       ├─ ai/gateway  every model call: routing, typed output, logging
+                                                                       └─ Postgres (Supabase): data · Supabase Auth: sign-in · Storage: files
+
+Every route under /v1 needs a signed-in user (Authorization: Bearer <token>), except /v1/demo-accounts and the
+local-only /v1/auth/dev-sign-in. Errors are {"error": "plain message"}.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import db, worker
+from .agents import followup, screening
+from .ai import gateway
+from .auth import Me, current_me, optional_me
+from .config import settings
+from .data import DbData, save_local
+from .graphs import listing, match, proposal, request as req
+from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody, PairBody, ReportBody, RequestBody, TextBody)
+from .services import accounts, catalog, money, requests, telegram
+from .services.common import fail
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("roksponsor.api")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop, task = asyncio.Event(), None
+    if settings.database_url:
+        await db.open_pool()
+        if settings.worker_in_api:
+            task = asyncio.create_task(worker.loop(stop))
+    yield
+    stop.set()
+    if task:
+        await task
+    await db.close_pool()
+
+
+app = FastAPI(title="RokSponsor backend", version="4.0.0", lifespan=lifespan,
+              description="Business rules, AI (LangGraph + LangChain), agents and the Telegram bot. AI drafts; code checks; people decide.")
+app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                   allow_headers=["Authorization", "Content-Type"], max_age=3600)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(_: Request, e: StarletteHTTPException):
+    return JSONResponse(status_code=e.status_code, content={"error": "No such address on the RokSponsor backend. Try /health." if e.status_code == 404 and e.detail == "Not Found" else e.detail})
+
+
+class StripApiPrefix:
+    """The website forwards /api/x to the backend as /x. If a request still arrives as /api/x (someone opens the
+    backend's own address with /api, or the forward is set up with /api), it's treated the same."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            path = scope.get("path", "")
+            if path == "/api" or path.startswith("/api/"):
+                new = path[4:] or "/"
+                scope = {**scope, "path": new, "raw_path": new.encode()}
+        await self.inner(scope, receive, send)
+
+
+app.add_middleware(StripApiPrefix)
+
+
+@app.middleware("http")
+async def tag_ai_calls(request: Request, call_next):
+    t0 = time.monotonic()
+    resp = await call_next(request)
+    if request.url.path.startswith("/v1/") and time.monotonic() - t0 > 3:
+        log.info("%s %s took %.1fs", request.method, request.url.path, time.monotonic() - t0)
+    return resp
+
+
+def data_for(me: Me = Depends(current_me)) -> DbData:
+    """What the AI may read for this person (overridden in tests with in-memory data)."""
+    return DbData(me.org_id)
+
+
+def tagged(me: Me):
+    return gateway.context(org_id=me.org_id, user_id=me.user_id)
+
+
+# ---------- public ----------
+@app.get("/")
+async def root():
+    return {"service": "RokSponsor backend", "ok": True, "try": ["/health", "/config"],
+            "note": "The website calls this backend through its own /api/... address."}
+
+
+@app.get("/health")
+async def health():
+    ok = False
+    if settings.database_url:
+        try:
+            ok = await db.val("select true")
+        except Exception:
+            ok = False
+    return {"ok": bool(ok), "database": bool(ok), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
+            "gemini": bool(settings.gemini_api_key), "telegram": bool(settings.telegram_bot_token), "worker_in_api": settings.worker_in_api}
+
+
+@app.get("/config")
+async def config():
+    """Public values the browser needs. Never a secret."""
+    return {"supabaseUrl": settings.supabase_url, "supabaseAnonKey": settings.supabase_anon_key, "devAuth": settings.dev_auth,
+            "telegramBotUsername": settings.telegram_bot_username, "demoBanner": settings.demo_banner, "api": "/api"}
+
+
+@app.get("/v1/demo-accounts")
+async def demo_accounts():
+    return await accounts.demo_accounts()
+
+
+@app.post("/v1/auth/dev-sign-in")
+async def dev_sign_in(body: dict = Body(...)):
+    return await accounts.dev_sign_in(body.get("email", ""), body.get("password", ""))
+
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(request: Request):
+    if settings.telegram_webhook_secret and request.headers.get("x-telegram-bot-api-secret-token") != settings.telegram_webhook_secret:
+        raise HTTPException(401, "Bad secret")
+    try:
+        await telegram.webhook(await request.json())
+    except Exception as e:  # always answer 200, or Telegram keeps retrying the same update
+        log.warning("[bot] %s", e)
+    return {"ok": True}
+
+
+# ---------- background jobs without an always-on worker (Vercel) ----------
+@app.post("/v1/jobs/tick")
+async def jobs_tick(me: Me = Depends(current_me)):
+    """The open app pings this every 30 s and after actions that queue work. It runs due jobs for a few seconds.
+    Any signed-in person may trigger it; the jobs themselves run as the system, not as that person."""
+    return await worker.run_for(settings.tick_seconds)
+
+
+@app.get("/cron/tick")
+async def cron_tick(request: Request):
+    """Vercel Cron (and any outside scheduler such as cron-job.org) calls this with Authorization: Bearer CRON_SECRET."""
+    if not settings.cron_secret or request.headers.get("authorization") != f"Bearer {settings.cron_secret}":
+        raise HTTPException(401, "Bad secret")
+    return await worker.run_for(settings.tick_seconds * 2)
+
+
+# ---------- me, org, notifications ----------
+@app.get("/v1/me")
+async def get_me(me: Me = Depends(current_me)):
+    return await accounts.session(me)
+
+
+@app.patch("/v1/me")
+async def patch_me(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await accounts.update_profile(me, body)
+
+
+@app.patch("/v1/org")
+async def patch_org(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await accounts.update_org(me, body)
+
+
+@app.get("/v1/orgs/{org_id}")
+async def get_org(org_id: str, me: Me = Depends(current_me)):
+    return await accounts.get_org(me, org_id)
+
+
+@app.post("/v1/telegram/link")
+async def telegram_link(body: dict = Body(default={}), me: Me = Depends(current_me)):
+    return await accounts.telegram_link(me, body.get("purpose", "person"))
+
+
+@app.delete("/v1/desk")
+async def cancel_desk(me: Me = Depends(current_me)):
+    await accounts.cancel_desk(me)
+    return {"ok": True}
+
+
+@app.get("/v1/notifications")
+async def notifications(me: Me = Depends(current_me)):
+    return await accounts.notifications(me)
+
+
+@app.post("/v1/notifications/read")
+async def notifications_read(me: Me = Depends(current_me)):
+    await accounts.mark_read(me)
+    return {"ok": True}
+
+
+@app.get("/v1/changes")
+async def changes(me: Me = Depends(current_me)):
+    return await accounts.changes(me)
+
+
+@app.post("/v1/files")
+async def upload_dev(file: UploadFile = File(...), kind: str = Form("files"), me: Me = Depends(current_me)):
+    """Local development only: live sites upload straight to the org's folder in Supabase Storage."""
+    if not settings.dev_auth or settings.supabase_service_role_key:
+        fail("Upload files to Supabase Storage.", 404)
+    content = await file.read()
+    if len(content) > settings.max_file_mb * 1_000_000:
+        fail(f"The file is over {settings.max_file_mb} MB.", 413)
+    safe = "".join(ch if ch.isalnum() or ch in ".-_" else "-" for ch in (file.filename or "file"))[-80:]
+    path = save_local(me.org_id, f"{me.org_id}/{kind.strip('/') or 'files'}/{int(time.time() * 1000)}-{safe}", content)
+    return {"path": path, "name": file.filename, "size": len(content)}
+
+
+# ---------- events and listings ----------
+@app.get("/v1/events/mine")
+async def my_events(me: Me = Depends(current_me)):
+    return await catalog.my_events(me)
+
+
+@app.get("/v1/events/open")
+async def open_events(me: Me | None = Depends(optional_me)):
+    """Public too: the home page shows open events before anyone signs in (no contact details)."""
+    return await catalog.open_events(me)
+
+
+@app.get("/v1/events/{event_id}")
+async def get_event(event_id: str, me: Me = Depends(current_me)):
+    return await catalog.get_event(me, event_id)
+
+
+@app.post("/v1/events")
+async def save_event(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await catalog.save_event(me, body)
+
+
+@app.get("/v1/listings")
+async def listings(me: Me | None = Depends(optional_me)):
+    """Public too: published listings are what the home page and Find sponsors show."""
+    return await catalog.published_listings(me)
+
+
+@app.get("/v1/listings/mine")
+async def my_listing(me: Me = Depends(current_me)):
+    return await catalog.my_listing(me)
+
+
+@app.put("/v1/listings/mine")
+async def save_listing(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await catalog.save_listing(me, body.get("listing") or {}, body.get("publish"))
+
+
+@app.get("/v1/listings/{listing_id}")
+async def get_listing(listing_id: str, me: Me = Depends(current_me)):
+    return await catalog.get_listing(me, listing_id)
+
+
+# ---------- requests ----------
+@app.get("/v1/requests")
+async def my_requests(me: Me = Depends(current_me)):
+    return await requests.my_requests(me)
+
+
+@app.get("/v1/requests/find")
+async def find_request(event: str, listing: str, me: Me = Depends(current_me)):
+    return await requests.find_for(me, event, listing)
+
+
+@app.get("/v1/requests/{request_id}")
+async def get_request(request_id: str, me: Me = Depends(current_me)):
+    return await requests.get_request(me, request_id)
+
+
+@app.post("/v1/requests")
+async def send_request(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await requests.send(me, body.get("eventId"), body.get("listingId"))
+
+
+@app.post("/v1/requests/{request_id}/{action}")
+async def request_action(request_id: str, action: str, body: dict = Body(default={}), me: Me = Depends(current_me)):
+    if action == "open":
+        return await requests.mark_opened(me, request_id)
+    if action == "talk":
+        return await requests.start_talk(me, request_id, body.get("firstMessage", ""))
+    if action == "agree":
+        return await requests.agree(me, request_id, body.get("tierId"))
+    if action == "undo-agree":
+        return await requests.undo_agree(me, request_id)
+    if action == "report":
+        return await requests.report(me, request_id, body.get("report") or {})
+    if action == "decline":
+        return await requests.decline(me, request_id, body.get("text", ""))
+    if action == "withdraw":
+        return await requests.withdraw(me, request_id)
+    fail("Unknown action.", 404)
+
+
+@app.get("/v1/drafts")
+async def drafts(me: Me = Depends(current_me)):
+    return await requests.my_drafts(me)
+
+
+@app.get("/v1/drafts/{event_id}/{listing_id}")
+async def get_draft(event_id: str, listing_id: str, me: Me = Depends(current_me)):
+    return await requests.get_draft(me, event_id, listing_id)
+
+
+@app.put("/v1/drafts/{event_id}/{listing_id}")
+async def save_draft(event_id: str, listing_id: str, body: dict = Body(...), me: Me = Depends(current_me)):
+    return await requests.save_draft(me, event_id, listing_id, body.get("draft") or {})
+
+
+@app.delete("/v1/drafts/{event_id}/{listing_id}")
+async def delete_draft(event_id: str, listing_id: str, me: Me = Depends(current_me)):
+    await requests.delete_draft(me, event_id, listing_id)
+    return {"ok": True}
+
+
+@app.post("/v1/invites")
+async def invite(body: dict = Body(...), me: Me = Depends(current_me)):
+    await requests.invite(me, body.get("eventId"))
+    return {"ok": True}
+
+
+@app.get("/v1/invites")
+async def invites(me: Me = Depends(current_me)):
+    return await requests.my_invites(me)
+
+
+# ---------- credits, plans, budget ----------
+@app.get("/v1/wallet")
+async def wallet(me: Me = Depends(current_me)):
+    return await money.wallet(me)
+
+
+@app.post("/v1/wallet/buy")
+async def buy(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await money.buy_pack(me, body.get("packId", ""))
+
+
+@app.get("/v1/billing")
+async def billing(me: Me = Depends(current_me)):
+    return await money.billing(me)
+
+
+@app.post("/v1/billing/plan")
+async def plan(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await money.schedule_plan(me, body.get("planId", ""))
+
+
+@app.get("/v1/budget")
+async def budget(me: Me = Depends(current_me)):
+    return await money.budget(me)
+
+
+@app.put("/v1/budget")
+async def set_budget(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await money.set_budget(me, body)
+
+
+# ---------- agents: suggestions and approvals ----------
+@app.get("/v1/suggestions")
+async def suggestions(me: Me = Depends(current_me)):
+    return await db.all("""select s.id, s.kind, s.event_id, s.listing_id, s.score, s.band, s.similarity, s.reasons, s.status, s.created_at,
+                                  to_jsonb(e) as event, to_jsonb(l) || jsonb_build_object('org', org_view(l.org_id, %(v)s)) as listing,
+                                  org_view(e.org_id, %(v)s) as organizer
+                           from suggestions s join events e on e.id = s.event_id join listings l on l.id = s.listing_id
+                           where s.org_id = %(v)s and s.status in ('new', 'seen') and l.published and e.listed and not e.past
+                             and not exists (select 1 from requests r where r.event_id = s.event_id and r.listing_id = s.listing_id and r.status <> 'withdrawn')
+                           order by s.status, s.score desc, s.created_at desc limit 30""", {"v": me.org_id})
+
+
+@app.post("/v1/suggestions/{sid}")
+async def suggestion_status(sid: str, body: dict = Body(...), me: Me = Depends(current_me)):
+    status = body.get("status")
+    if status not in ("seen", "dismissed", "acted"):
+        fail("Unknown status.")
+    await db.run("update suggestions set status = %s, updated_at = now() where id = %s and org_id = %s", (status, sid, me.org_id))
+    from .services.common import activity
+    await activity(f"suggestion_{status}", org_id=me.org_id, user_id=me.user_id, ref_id=sid)
+    return {"ok": True}
+
+
+@app.get("/v1/approvals")
+async def approvals(me: Me = Depends(current_me)):
+    return await followup.pending(me)
+
+
+@app.post("/v1/approvals/{aid}/approve")
+async def approve(aid: str, body: dict = Body(default={}), me: Me = Depends(current_me)):
+    return await followup.approve(me, aid, body.get("text"))
+
+
+@app.post("/v1/approvals/{aid}/dismiss")
+async def dismiss(aid: str, me: Me = Depends(current_me)):
+    return await followup.dismiss(me, aid)
+
+
+# ---------- AI: organizer ----------
+@app.post("/v1/proposals/process")
+async def process_proposal(body: FileBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await proposal.process_proposal(data, body.file_path)
+
+
+@app.post("/v1/events/describe")
+async def describe_event(body: TextBody, me: Me = Depends(current_me)):
+    with tagged(me):
+        return await proposal.describe_event(body.text)
+
+
+@app.post("/v1/events/rewrite-description")
+async def rewrite_description(body: TextBody, me: Me = Depends(current_me)):
+    if not body.text.strip():
+        return {"text": ""}
+    with tagged(me):
+        return await req.draft_text(req.rewrite_loader(body.text[:3000]), max_len=900)
+
+
+@app.post("/v1/match/listings")
+async def match_listings(body: EventBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await match.rank_listings(data, body.event_id)
+
+
+@app.post("/v1/requests/suggest-tiers")
+async def suggest_tiers(body: PairBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await req.suggest_tiers(data, body.event_id, body.listing_id)
+
+
+@app.post("/v1/requests/draft-note")
+async def draft_note(body: NoteBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await req.draft_text(req.note_loader(data, body.event_id, body.listing_id, body.items, body.returns), max_len=700)
+
+
+@app.post("/v1/reports/draft")
+async def draft_report(body: ReportBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await req.draft_text(req.report_loader(data, body.request_id, body.guests, body.numbers, body.photos), max_len=900)
+
+
+# ---------- AI: sponsor ----------
+@app.post("/v1/listings/draft-from-policy")
+async def draft_from_policy(body: FileBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await listing.draft_from_policy(data, body.file_path)
+
+
+@app.post("/v1/listings/interpret-requirement")
+async def interpret_requirement(body: TextBody, me: Me = Depends(current_me)):
+    with tagged(me):
+        return await listing.interpret_requirement(body.text[:500])
+
+
+@app.post("/v1/listings/suggest-criteria")
+async def suggest_criteria(body: ObjectiveBody, me: Me = Depends(current_me)):
+    with tagged(me):
+        return await listing.suggest_criteria(body.objective[:500])
+
+
+@app.post("/v1/match/events")
+async def match_events(body: ListingBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await match.rank_events(data, body.listing_id)
+
+
+@app.post("/v1/requests/score")
+async def score_request(body: RequestBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    """The sponsor's AI screening. Usually ready already (the worker scores each request when it arrives)."""
+    with tagged(me):
+        if me.is_sponsor:
+            if not await db.val("select 1 from requests where id = %s and sponsor_org_id = %s", (body.request_id, me.org_id)):
+                fail("That request isn't yours.", 404)
+            return await screening.cached(body.request_id) or await screening.screen(body.request_id)
+        return await req.score_request(data, body.request_id)
+
+
+@app.post("/v1/requests/draft-decline")
+async def draft_decline(body: RequestBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await req.draft_text(req.decline_loader(data, body.request_id), max_len=700)
+
+
+@app.post("/v1/ai/chat")
+async def ai_chat(body: dict = Body(...), me: Me = Depends(current_me)):
+    """Short free text: {input, json?} or {messages: [{role, text}], system?} → {text}."""
+    messages = body.get("messages") if isinstance(body.get("messages"), list) else [{"role": "user", "text": str(body.get("input") or "")}]
+    with tagged(me):
+        return {"text": await gateway.chat(messages, str(body.get("system") or ""), bool(body.get("json")))}

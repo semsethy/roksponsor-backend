@@ -1,0 +1,8 @@
+tests
+database
+Dockerfile
+docker-compose.yml
+render.yaml
+.env
+**/__pycache__
+.pytest_cache

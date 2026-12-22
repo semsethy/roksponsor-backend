@@ -1,0 +1,44 @@
+# Render Blueprint (render.com → New → Blueprint → this repo): the API and the worker, both in Singapore.
+# The frontend repo's vercel.json forwards /api to the API's URL.
+services:
+  - type: web
+    name: roksponsor-api
+    runtime: docker
+    region: singapore
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: roksponsor
+  - type: worker
+    name: roksponsor-worker
+    runtime: docker
+    region: singapore
+    plan: starter
+    dockerCommand: python -m app.worker
+    envVars:
+      - fromGroup: roksponsor
+envVarGroups:
+  - name: roksponsor
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: MODEL_SMART
+        value: gemini-2.5-flash
+      - key: MODEL_FAST
+        value: gemini-2.5-flash-lite
+      - key: APP_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        value: RokSponsorBot
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true

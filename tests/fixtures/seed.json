@@ -1,0 +1,3375 @@
+{
+ "orgs": [
+  {
+   "id": "o-grab",
+   "kind": "sponsor",
+   "name": "Grab Cambodia",
+   "short": "Grab",
+   "mark": "G",
+   "color": "#00A651",
+   "kindLabel": "Rides and delivery",
+   "size": "Large",
+   "city": "Phnom Penh",
+   "replyDays": 3,
+   "cover": "img/city-pickup.jpg",
+   "contact": {
+    "name": "Vanna Kem",
+    "role": "Marketing partnerships",
+    "telegram": "grab_kh_partners",
+    "phone": "+855 23 999 100",
+    "email": "partners.kh@grab.example"
+   },
+   "team": [
+    {
+     "name": "Vanna Kem",
+     "role": "Marketing partnerships · @grab_kh_partners",
+     "mark": "VK"
+    },
+    {
+     "name": "Sreyleak Pich",
+     "role": "Brand events · reviews requests",
+     "mark": "SP"
+    }
+   ],
+   "policy": {
+    "name": "Grab-Sponsorship-Policy-2027.pdf",
+    "pages": 8,
+    "uploadedAt": 1796213799115
+   },
+   "desk": {
+    "status": "connected",
+    "groupName": "Grab KH · Event partnerships",
+    "token": null,
+    "connectedAt": 1796732199115
+   },
+   "demo": true
+  },
+  {
+   "id": "o-smart",
+   "kind": "sponsor",
+   "name": "Smart Axiata",
+   "short": "Smart",
+   "mark": "S",
+   "color": "#4A9B2F",
+   "kindLabel": "Mobile network",
+   "size": "Large",
+   "city": "Phnom Penh",
+   "replyDays": 4,
+   "cover": "img/workshop.jpg",
+   "contact": {
+    "name": "Dara Sok",
+    "role": "Community partnerships",
+    "telegram": "smart_youth",
+    "phone": "+855 10 200 300",
+    "email": "community@smart.example"
+   },
+   "team": [
+    {
+     "name": "Dara Sok",
+     "role": "Community partnerships · @smart_youth",
+     "mark": "DS"
+    }
+   ],
+   "policy": {
+    "name": "Smart-Community-Sponsorship.pdf",
+    "pages": 6,
+    "uploadedAt": 1794485799115
+   },
+   "desk": {
+    "status": "none"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-aba",
+   "kind": "sponsor",
+   "name": "ABA Bank",
+   "short": "ABA",
+   "mark": "ABA",
+   "color": "#0B5070",
+   "kindLabel": "Bank",
+   "size": "Large",
+   "city": "Phnom Penh",
+   "replyDays": 6,
+   "cover": "img/startup-weekend.jpg",
+   "contact": {
+    "name": "Rathana Om",
+    "role": "Brand and CSR",
+    "telegram": "aba_csr",
+    "phone": "+855 23 225 333",
+    "email": "csr@aba.example"
+   },
+   "team": [
+    {
+     "name": "Rathana Om",
+     "role": "Brand and CSR · @aba_csr",
+     "mark": "RO"
+    }
+   ],
+   "policy": {
+    "name": "ABA-CSR-Events-2027.pdf",
+    "pages": 10,
+    "uploadedAt": 1792757799115
+   },
+   "desk": {
+    "status": "none"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-brown",
+   "kind": "sponsor",
+   "name": "Brown Coffee",
+   "short": "Brown Coffee",
+   "mark": "BR",
+   "color": "#4A2E1F",
+   "kindLabel": "Café chain",
+   "size": "Medium",
+   "city": "Phnom Penh",
+   "replyDays": 4,
+   "cover": "img/concert.jpg",
+   "contact": {
+    "name": "Malis Chea",
+    "role": "Marketing",
+    "telegram": "browncoffee_kh",
+    "phone": "+855 12 800 900",
+    "email": "hello@brown.example"
+   },
+   "team": [
+    {
+     "name": "Malis Chea",
+     "role": "Marketing · @browncoffee_kh",
+     "mark": "MC"
+    }
+   ],
+   "policy": null,
+   "desk": {
+    "status": "none"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-lucky",
+   "kind": "sponsor",
+   "name": "Lucky Market",
+   "short": "Lucky",
+   "mark": "LM",
+   "color": "#B33A3A",
+   "kindLabel": "Supermarket",
+   "size": "Medium",
+   "city": "Phnom Penh",
+   "replyDays": 5,
+   "cover": "img/food-fair.jpg",
+   "contact": {
+    "name": "Bopha Lim",
+    "role": "Store marketing",
+    "telegram": "luckymarket_kh",
+    "phone": "+855 23 400 500",
+    "email": "marketing@lucky.example"
+   },
+   "team": [
+    {
+     "name": "Bopha Lim",
+     "role": "Store marketing",
+     "mark": "BL"
+    }
+   ],
+   "policy": null,
+   "desk": {
+    "status": "none"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-monument",
+   "kind": "sponsor",
+   "name": "Monument Books",
+   "short": "Monument",
+   "mark": "MB",
+   "color": "#1F3864",
+   "kindLabel": "Bookstore",
+   "size": "Small",
+   "city": "Phnom Penh",
+   "replyDays": 3,
+   "cover": "img/book-fair.jpg",
+   "contact": {
+    "name": "Sophea Nuon",
+    "role": "Events and community",
+    "telegram": "monumentbooks_kh",
+    "phone": "+855 23 217 617",
+    "email": "events@monument.example"
+   },
+   "team": [
+    {
+     "name": "Sophea Nuon",
+     "role": "Events and community",
+     "mark": "SN"
+    }
+   ],
+   "policy": null,
+   "desk": {
+    "status": "none"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-myn",
+   "kind": "organizer",
+   "name": "Mekong Youth Network",
+   "short": "Mekong Youth Network",
+   "mark": "MY",
+   "color": "#0F1A16",
+   "delivered": 3,
+   "city": "Phnom Penh",
+   "contact": {
+    "name": "Sokha Chan",
+    "role": "Partnerships lead",
+    "telegram": "sokha_myn",
+    "phone": "+855 12 345 678",
+    "email": "sokha@mekongyouth.example"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-arc",
+   "kind": "organizer",
+   "name": "Angkor Runners Club",
+   "short": "Angkor Runners Club",
+   "mark": "AR",
+   "color": "#B5651D",
+   "delivered": 6,
+   "city": "Siem Reap",
+   "contact": {
+    "name": "Dara Keo",
+    "role": "Race director",
+    "telegram": "dara_runs",
+    "phone": "+855 17 555 210",
+    "email": "dara@angkorrunners.example"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-scc",
+   "kind": "organizer",
+   "name": "Startup Cambodia Club",
+   "short": "Startup Cambodia Club",
+   "mark": "SC",
+   "color": "#2D5BD7",
+   "delivered": 4,
+   "city": "Phnom Penh",
+   "contact": {
+    "name": "Chenda Ly",
+    "role": "Event lead",
+    "telegram": "chenda_scc",
+    "phone": "+855 96 321 654",
+    "email": "chenda@startupclub.example"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-slk",
+   "kind": "organizer",
+   "name": "Sound Lab KH",
+   "short": "Sound Lab KH",
+   "mark": "SL",
+   "color": "#7A3FA0",
+   "delivered": 5,
+   "city": "Phnom Penh",
+   "contact": {
+    "name": "Vichea Sam",
+    "role": "Producer",
+    "telegram": "soundlab_kh",
+    "phone": "+855 70 111 222",
+    "email": "vichea@soundlab.example"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-rfc",
+   "kind": "organizer",
+   "name": "Riverside Food Collective",
+   "short": "Riverside Food Collective",
+   "mark": "RF",
+   "color": "#C26A1B",
+   "delivered": 2,
+   "city": "Phnom Penh",
+   "contact": {
+    "name": "Nary Heng",
+    "role": "Fair manager",
+    "telegram": "nary_rfc",
+    "phone": "+855 15 444 777",
+    "email": "nary@riversidefood.example"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-gpv",
+   "kind": "organizer",
+   "name": "Green Phnom Penh Volunteers",
+   "short": "Green PP Volunteers",
+   "mark": "GP",
+   "color": "#2E7D4F",
+   "delivered": 1,
+   "city": "Phnom Penh",
+   "contact": {
+    "name": "Piseth Ouk",
+    "role": "Volunteer lead",
+    "telegram": "piseth_green",
+    "phone": "+855 11 909 808",
+    "email": "piseth@greenpp.example"
+   },
+   "demo": true
+  },
+  {
+   "id": "o-sra",
+   "kind": "organizer",
+   "name": "Siem Reap Arts Collective",
+   "short": "Siem Reap Arts",
+   "mark": "SA",
+   "color": "#8A4FCF",
+   "delivered": 2,
+   "city": "Siem Reap",
+   "contact": {
+    "name": "Kanha Prak",
+    "role": "Festival director",
+    "telegram": "kanha_arts",
+    "phone": "+855 81 300 600",
+    "email": "kanha@srarts.example"
+   },
+   "demo": true
+  }
+ ],
+ "users": [
+  {
+   "id": "u-sokha",
+   "email": "sokha@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Sokha Chan",
+   "orgId": "o-myn",
+   "demo": true,
+   "telegram": {
+    "username": "sokha_myn",
+    "linked": true,
+    "phone": "+855 12 345 678"
+   }
+  },
+  {
+   "id": "u-dara",
+   "email": "dara@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Dara Keo",
+   "orgId": "o-arc",
+   "demo": true,
+   "telegram": {
+    "username": "dara_runs",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-chenda",
+   "email": "chenda@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Chenda Ly",
+   "orgId": "o-scc",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-vichea",
+   "email": "vichea@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Vichea Sam",
+   "orgId": "o-slk",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-nary",
+   "email": "nary@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Nary Heng",
+   "orgId": "o-rfc",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-piseth",
+   "email": "piseth@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Piseth Ouk",
+   "orgId": "o-gpv",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-kanha",
+   "email": "kanha@demo.roksponsor.app",
+   "role": "organizer",
+   "name": "Kanha Prak",
+   "orgId": "o-sra",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-vanna",
+   "email": "grab@demo.roksponsor.app",
+   "role": "sponsor",
+   "name": "Vanna Kem",
+   "orgId": "o-grab",
+   "demo": true,
+   "telegram": {
+    "username": "grab_kh_partners",
+    "linked": true
+   }
+  },
+  {
+   "id": "u-darasok",
+   "email": "smart@demo.roksponsor.app",
+   "role": "sponsor",
+   "name": "Dara Sok",
+   "orgId": "o-smart",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-rathana",
+   "email": "aba@demo.roksponsor.app",
+   "role": "sponsor",
+   "name": "Rathana Om",
+   "orgId": "o-aba",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-malis",
+   "email": "brown@demo.roksponsor.app",
+   "role": "sponsor",
+   "name": "Malis Chea",
+   "orgId": "o-brown",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-bopha",
+   "email": "lucky@demo.roksponsor.app",
+   "role": "sponsor",
+   "name": "Bopha Lim",
+   "orgId": "o-lucky",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  },
+  {
+   "id": "u-sophea",
+   "email": "monument@demo.roksponsor.app",
+   "role": "sponsor",
+   "name": "Sophea Nuon",
+   "orgId": "o-monument",
+   "demo": true,
+   "telegram": {
+    "username": "",
+    "linked": false,
+    "phone": ""
+   }
+  }
+ ],
+ "events": [
+  {
+   "dateKind": "range",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Rides home for students after midnight",
+     "on": true,
+     "source": {
+      "page": 4
+     }
+    },
+    {
+     "label": "Cash for late-night shuttle buses",
+     "on": true,
+     "source": {
+      "page": 4
+     }
+    },
+    {
+     "label": "Mobile data for the teams",
+     "on": true,
+     "source": {
+      "page": 5
+     }
+    },
+    {
+     "label": "Coffee and snacks overnight",
+     "on": true,
+     "source": {
+      "page": 5
+     }
+    }
+   ],
+   "offers": [
+    "Pick-up zone at the main entrance",
+    "Announcement posts",
+    "Logo on the backdrop",
+    "Booth in the hall",
+    "Thank-you on stage"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-myh27",
+   "orgId": "o-myn",
+   "name": "Mekong Youth Hack 2027",
+   "type": "Hackathon",
+   "city": "Phnom Penh",
+   "venue": "Raintree Hall, Toul Kork",
+   "start": "2027-02-13",
+   "end": "2027-02-14",
+   "description": "A 48-hour hackathon where 600 university students build apps for transport and digital payments. The hall closes at midnight on day one, so many students need a ride home.",
+   "guests": 600,
+   "guestsLast": 380,
+   "audience": "Students",
+   "age": "18–24",
+   "cover": "img/hackathon.jpg",
+   "proposal": {
+    "name": "Mekong-Youth-Hack-2027.pdf",
+    "pages": 12,
+    "size": 2400000
+   }
+  },
+  {
+   "dateKind": "range",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Mobile data for every learner",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Cash for laptop rental",
+     "on": true,
+     "source": null
+    }
+   ],
+   "offers": [
+    "Logo on the backdrop",
+    "Announcement post",
+    "Thank-you on stage"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-boot",
+   "orgId": "o-myn",
+   "name": "Youth Digital Skills Bootcamp",
+   "type": "Workshop or bootcamp",
+   "city": "Phnom Penh",
+   "venue": "Mekong Youth Hub",
+   "start": "2027-02-27",
+   "end": "2027-03-07",
+   "description": "A nine-day bootcamp where 120 young people learn coding, design and digital marketing. Every learner needs mobile data to practise at home.",
+   "guests": 120,
+   "guestsLast": 90,
+   "audience": "Students",
+   "age": "18–24",
+   "cover": "img/workshop.jpg",
+   "proposal": {
+    "name": "Digital-Skills-Bootcamp.pdf",
+    "pages": 6,
+    "size": 1100000
+   }
+  },
+  {
+   "dateKind": "range",
+   "listed": false,
+   "demo": true,
+   "needs": [],
+   "offers": [],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-myh26",
+   "orgId": "o-myn",
+   "name": "Mekong Youth Hack 2026",
+   "type": "Hackathon",
+   "city": "Phnom Penh",
+   "venue": "Raintree Hall, Toul Kork",
+   "start": "2026-03-14",
+   "end": "2026-03-15",
+   "description": "A 48-hour hackathon for 380 students.",
+   "guests": 380,
+   "audience": "Students",
+   "age": "18–24",
+   "cover": "img/book-fair.jpg",
+   "past": true
+  },
+  {
+   "dateKind": "one",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Transport to the start line before dawn",
+     "on": true,
+     "source": {
+      "page": 3
+     }
+    },
+    {
+     "label": "Water and snacks at the finish",
+     "on": true,
+     "source": {
+      "page": 4
+     }
+    },
+    {
+     "label": "Coffee at the finish line",
+     "on": true,
+     "source": {
+      "page": 4
+     }
+    }
+   ],
+   "offers": [
+    "Pick-up zone at the start",
+    "Announcement post",
+    "Ride code on the confirmation",
+    "Logo on tickets"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-run",
+   "orgId": "o-arc",
+   "name": "Angkor Sunrise Run 2027",
+   "type": "Run or sports",
+   "city": "Siem Reap",
+   "venue": "Angkor Park, west gate",
+   "start": "2027-02-13",
+   "end": "2027-02-13",
+   "description": "A 10 km sunrise run past the temples for 1,200 runners. The start is at 5:30 at the west gate, so runners need transport to the start line before dawn.",
+   "guests": 1200,
+   "guestsLast": 950,
+   "audience": "Runners",
+   "age": "All ages",
+   "cover": "img/sunrise-run.jpg",
+   "proposal": {
+    "name": "Angkor-Sunrise-Run-2027.pdf",
+    "pages": 9,
+    "size": 3000000
+   }
+  },
+  {
+   "dateKind": "one",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Late-night rides home",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Drinks for the crowd",
+     "on": true,
+     "source": null
+    }
+   ],
+   "offers": [
+    "Announcement posts",
+    "Ride code on tickets",
+    "Logo on the stage screen"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-indie",
+   "orgId": "o-slk",
+   "name": "Indie Sound Night Vol. 7",
+   "type": "Concert or music",
+   "city": "Phnom Penh",
+   "venue": "Sound Lab Warehouse, BKK1",
+   "start": "2027-01-23",
+   "end": "2027-01-23",
+   "description": "An all-local indie music night for 600 fans. The show ends after midnight, so guests need late-night rides home.",
+   "guests": 600,
+   "guestsLast": 520,
+   "audience": "Music fans",
+   "age": "18–24",
+   "cover": "img/concert.jpg",
+   "proposal": {
+    "name": "Indie-Sound-Night-7.pdf",
+    "pages": 5,
+    "size": 900000
+   }
+  },
+  {
+   "dateKind": "one",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Pick-up zone for guests",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Cash prizes for the best stall",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "QR payments for stalls",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Ingredients for 40 stalls",
+     "on": true,
+     "source": null
+    }
+   ],
+   "offers": [
+    "Pick-up zone at the gate",
+    "Announcement posts",
+    "Logo on the backdrop",
+    "Booth"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-food",
+   "orgId": "o-rfc",
+   "name": "Riverside Night Food Fair",
+   "type": "Food fair",
+   "city": "Phnom Penh",
+   "venue": "Sisowath Quay",
+   "start": "2027-01-30",
+   "end": "2027-01-30",
+   "description": "Forty street-food stalls along the river for 3,000 guests over one night. Guests need a pick-up zone at the end of the night, and stalls want cashless payments.",
+   "guests": 3000,
+   "guestsLast": 2400,
+   "audience": "General public",
+   "age": "All ages",
+   "cover": "img/food-fair.jpg",
+   "proposal": {
+    "name": "Riverside-Food-Fair.pdf",
+    "pages": 7,
+    "size": 1600000
+   }
+  },
+  {
+   "dateKind": "one",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Rides for volunteers to the site",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Rubbish bags and gloves",
+     "on": true,
+     "source": null
+    }
+   ],
+   "offers": [
+    "Announcement post",
+    "Logo on volunteer shirts"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-clean",
+   "orgId": "o-gpv",
+   "name": "Tonle Sap Clean-up Day",
+   "type": "Community or volunteering",
+   "city": "Phnom Penh",
+   "venue": "Chroy Changvar riverside",
+   "start": "2027-01-16",
+   "end": "2027-01-16",
+   "description": "250 volunteers clean the riverbank for a day. Volunteers need rides to the site early in the morning, and bags for rubbish.",
+   "guests": 250,
+   "guestsLast": 180,
+   "audience": "Volunteers",
+   "age": "All ages",
+   "cover": "img/river-cleanup.jpg",
+   "proposal": {
+    "name": "Tonle-Sap-Clean-up.pdf",
+    "pages": 4,
+    "size": 600000
+   }
+  },
+  {
+   "dateKind": "range",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Rides home after 11 pm",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Cash prizes",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Mobile data",
+     "on": true,
+     "source": null
+    },
+    {
+     "label": "Coffee for mentors",
+     "on": true,
+     "source": null
+    }
+   ],
+   "offers": [
+    "Pick-up spot at the door",
+    "Announcement posts",
+    "Logo on the pitch screen",
+    "Judge seat"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-sw",
+   "orgId": "o-scc",
+   "name": "Startup Weekend Phnom Penh 2027",
+   "type": "Startup event",
+   "city": "Phnom Penh",
+   "venue": "Riverside Hub",
+   "start": "2027-03-06",
+   "end": "2027-03-07",
+   "description": "Two days where 300 founders build and pitch a startup from scratch. Pitches run until 11 pm on Sunday, so many guests need a safe ride home.",
+   "guests": 300,
+   "guestsLast": 260,
+   "audience": "Founders",
+   "age": "20–30",
+   "cover": "img/startup-weekend.jpg",
+   "proposal": {
+    "name": "Startup-Weekend-PP-2027.pdf",
+    "pages": 10,
+    "size": 2000000
+   }
+  },
+  {
+   "dateKind": "one",
+   "listed": true,
+   "demo": true,
+   "needs": [
+    {
+     "label": "Rides back to hotels after 10 pm",
+     "on": true,
+     "source": null
+    }
+   ],
+   "offers": [
+    "Pick-up zone at the end of the walk",
+    "Announcement posts",
+    "Ride code on tickets",
+    "Logo on lanterns"
+   ],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-lantern",
+   "orgId": "o-sra",
+   "name": "Siem Reap Lantern Night 2027",
+   "type": "Festival",
+   "city": "Siem Reap",
+   "venue": "Old Market riverside",
+   "start": "2027-01-09",
+   "end": "2027-01-09",
+   "description": "A lantern walk along the Siem Reap river for 900 guests. It ends at 10 pm, so families need rides back to their hotels.",
+   "guests": 900,
+   "guestsLast": 700,
+   "audience": "Families",
+   "age": "All ages",
+   "cover": "img/food-fair.jpg"
+  },
+  {
+   "dateKind": "one",
+   "listed": false,
+   "demo": true,
+   "needs": [],
+   "offers": [],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-food26",
+   "orgId": "o-rfc",
+   "name": "Riverside Night Food Fair 2026",
+   "type": "Food fair",
+   "city": "Phnom Penh",
+   "venue": "Sisowath Quay",
+   "start": "2026-02-07",
+   "end": "2026-02-07",
+   "description": "Street-food night for 3,000 guests.",
+   "guests": 3000,
+   "audience": "General public",
+   "cover": "img/food-fair.jpg",
+   "past": true
+  },
+  {
+   "dateKind": "one",
+   "listed": false,
+   "demo": true,
+   "needs": [],
+   "offers": [],
+   "fields": {},
+   "createdAt": 1795349799115,
+   "id": "e-indie6",
+   "orgId": "o-slk",
+   "name": "Indie Sound Night Vol. 6",
+   "type": "Concert or music",
+   "city": "Phnom Penh",
+   "venue": "Sound Lab Warehouse, BKK1",
+   "start": "2026-09-19",
+   "end": "2026-09-19",
+   "description": "Indie music night for 600 fans.",
+   "guests": 600,
+   "audience": "Music fans",
+   "cover": "img/concert.jpg",
+   "past": true
+  }
+ ],
+ "listings": [
+  {
+   "id": "l-grab",
+   "orgId": "o-grab",
+   "published": true,
+   "closes": 25,
+   "title": "Ride codes so your guests get there and home",
+   "about": "Up to 1,000 ride codes and a branded pick-up zone, for events of 500+ people in Phnom Penh or Siem Reap. We back events where getting people home safely is part of the plan.",
+   "objective": "Get young people to try Grab for safe late-night rides",
+   "gives": [
+    {
+     "id": "g-grab-codes",
+     "category": "promo",
+     "label": "GrabCar / GrabTuk ride codes",
+     "detail": "30% off, up to $1.50",
+     "unit": "codes",
+     "unitValue": 1.5,
+     "maxQty": 1000,
+     "max": 1500,
+     "match": "ride|transport|shuttle|home|taxi|tuk|start line|pick-up|late",
+     "source": {
+      "page": 3
+     }
+    },
+    {
+     "id": "g-grab-zone",
+     "category": "services",
+     "label": "Branded pick-up zone with marshals",
+     "detail": "Up to 4 marshals, 6 pm to 1 am",
+     "value": 300,
+     "max": 300,
+     "match": "pick-up|ride|transport|late",
+     "source": {
+      "page": 4
+     }
+    },
+    {
+     "id": "g-grab-cash",
+     "category": "cash",
+     "label": "Cash",
+     "detail": "",
+     "max": 1000,
+     "match": "shuttle|bus|cash",
+     "source": {
+      "page": 5
+     }
+    }
+   ],
+   "wants": [
+    {
+     "id": "w-grab-zone",
+     "label": "Pick-up zone at the entrance",
+     "starred": true,
+     "match": "pick-up|pick up",
+     "source": {
+      "page": 6
+     }
+    },
+    {
+     "id": "w-grab-post",
+     "label": "Announcement post",
+     "starred": true,
+     "qty": true,
+     "match": "announcement|post",
+     "source": {
+      "page": 6
+     }
+    },
+    {
+     "id": "w-grab-ticket",
+     "label": "Ride code on tickets",
+     "starred": true,
+     "match": "ticket|code",
+     "source": {
+      "page": 6
+     }
+    },
+    {
+     "id": "w-grab-logo",
+     "label": "Logo on the backdrop",
+     "match": "logo|backdrop|screen",
+     "source": {
+      "page": 7
+     }
+    },
+    {
+     "id": "w-grab-booth",
+     "label": "Booth in the hall",
+     "match": "booth"
+    },
+    {
+     "id": "w-grab-stage",
+     "label": "Thank-you on stage",
+     "match": "stage|thank"
+    }
+   ],
+   "requirements": [
+    {
+     "id": "q-grab-city",
+     "label": "In Phnom Penh or Siem Reap",
+     "type": "rule",
+     "rule": {
+      "kind": "city",
+      "value": [
+       "Phnom Penh",
+       "Siem Reap"
+      ]
+     },
+     "source": {
+      "page": 2
+     }
+    },
+    {
+     "id": "q-grab-guests",
+     "label": "500+ guests",
+     "type": "rule",
+     "rule": {
+      "kind": "minGuests",
+      "value": 500
+     },
+     "source": {
+      "page": 2
+     }
+    },
+    {
+     "id": "q-grab-notice",
+     "label": "21+ days' notice",
+     "type": "rule",
+     "rule": {
+      "kind": "notice",
+      "value": 21
+     },
+     "source": {
+      "page": 2
+     }
+    },
+    {
+     "id": "q-grab-need",
+     "label": "Guests need transport",
+     "type": "rule",
+     "rule": {
+      "kind": "need",
+      "value": "transport|ride|home|shuttle|start line|late|pick-up"
+     },
+     "source": {
+      "page": 3
+     }
+    },
+    {
+     "id": "q-grab-max",
+     "label": "$2,500 or less in total",
+     "type": "rule",
+     "rule": {
+      "kind": "maxTotal",
+      "value": 2500
+     },
+     "source": {
+      "page": 5
+     }
+    },
+    {
+     "id": "q-grab-wants",
+     "label": "What you want most",
+     "type": "rule",
+     "rule": {
+      "kind": "wantsMost",
+      "value": 3
+     }
+    },
+    {
+     "id": "q-grab-codes",
+     "label": "Guests get the ride code before the event day",
+     "type": "yes_no",
+     "accept": [
+      "yes"
+     ],
+     "source": {
+      "page": 4
+     }
+    }
+   ],
+   "criteria": [
+    {
+     "name": "Need for rides",
+     "description": "Guests clearly need transport: late finish, early start or far venue.",
+     "weight": 35
+    },
+    {
+     "name": "Audience size",
+     "description": "More guests means more people try a ride.",
+     "weight": 25
+    },
+    {
+     "name": "Brand visibility",
+     "description": "Pick-up zone, posts and the code on tickets.",
+     "weight": 20
+    },
+    {
+     "name": "Organizer track record",
+     "description": "Past events delivered and reports sent.",
+     "weight": 10
+    },
+    {
+     "name": "Value for money",
+     "description": "Cost per guest within our limits.",
+     "weight": 10
+    }
+   ],
+   "tiers": [
+    {
+     "name": "Ride partner",
+     "total": 2100,
+     "summary": "600 codes · pick-up zone · $900 cash"
+    },
+    {
+     "name": "Supporter",
+     "total": 900,
+     "summary": "600 codes · in return: 1 post, code on tickets"
+    }
+   ],
+   "past": [
+    {
+     "name": "Riverside Night Food Fair 2026",
+     "img": "img/food-fair.jpg",
+     "meta": "3,000 guests · ride codes and pick-up zone · report delivered"
+    },
+    {
+     "name": "Indie Sound Night Vol. 6",
+     "img": "img/concert.jpg",
+     "meta": "600 guests · ride codes · report delivered"
+    }
+   ],
+   "demo": true,
+   "updatedAt": 1797077799115,
+   "budget": {
+    "period": "Jan–Mar 2027",
+    "cash": 3000,
+    "inkind": 6000,
+    "since": 1795349799115
+   }
+  },
+  {
+   "id": "l-smart",
+   "orgId": "o-smart",
+   "published": true,
+   "closes": 40,
+   "title": "Youth, digital and community events",
+   "about": "Data packs, venue Wi-Fi and up to $3,000 for youth and digital events across Cambodia. We want young people online, learning and sharing.",
+   "objective": "Grow data use among students and young people",
+   "gives": [
+    {
+     "id": "g-smart-data",
+     "category": "products",
+     "label": "10 GB data packs",
+     "detail": "$4 each",
+     "unit": "packs",
+     "unitValue": 4,
+     "maxQty": 400,
+     "max": 1600,
+     "match": "data|internet|online|digital|wifi|wi-fi|coding|app",
+     "source": {
+      "page": 2
+     }
+    },
+    {
+     "id": "g-smart-wifi",
+     "category": "services",
+     "label": "Venue Wi-Fi and charging station",
+     "detail": "Set up and staffed for the day",
+     "value": 400,
+     "max": 400,
+     "match": "wifi|wi-fi|internet|charging|hackathon|laptop",
+     "source": {
+      "page": 3
+     }
+    },
+    {
+     "id": "g-smart-cash",
+     "category": "cash",
+     "label": "Cash",
+     "detail": "",
+     "max": 3000,
+     "match": "cash|laptop|prize",
+     "source": {
+      "page": 4
+     }
+    }
+   ],
+   "wants": [
+    {
+     "id": "w-smart-logo",
+     "label": "Logo on the backdrop",
+     "starred": true,
+     "match": "logo|backdrop|screen"
+    },
+    {
+     "id": "w-smart-post",
+     "label": "Announcement post",
+     "starred": true,
+     "qty": true,
+     "match": "announcement|post"
+    },
+    {
+     "id": "w-smart-stage",
+     "label": "Thank-you on stage",
+     "starred": true,
+     "match": "stage|thank"
+    },
+    {
+     "id": "w-smart-booth",
+     "label": "SIM sign-up booth",
+     "match": "booth"
+    }
+   ],
+   "requirements": [
+    {
+     "id": "q-smart-city",
+     "label": "In Phnom Penh, Siem Reap or Battambang",
+     "type": "rule",
+     "rule": {
+      "kind": "city",
+      "value": [
+       "Phnom Penh",
+       "Siem Reap",
+       "Battambang"
+      ]
+     }
+    },
+    {
+     "id": "q-smart-guests",
+     "label": "100+ guests",
+     "type": "rule",
+     "rule": {
+      "kind": "minGuests",
+      "value": 100
+     }
+    },
+    {
+     "id": "q-smart-notice",
+     "label": "14+ days' notice",
+     "type": "rule",
+     "rule": {
+      "kind": "notice",
+      "value": 14
+     }
+    },
+    {
+     "id": "q-smart-need",
+     "label": "Youth or digital focus",
+     "type": "rule",
+     "rule": {
+      "kind": "need",
+      "value": "youth|student|digital|data|internet|tech|coding|app"
+     }
+    }
+   ],
+   "criteria": [
+    {
+     "name": "Youth audience",
+     "description": "Most guests are 16–30.",
+     "weight": 35
+    },
+    {
+     "name": "Digital use",
+     "description": "The event needs data or connectivity.",
+     "weight": 30
+    },
+    {
+     "name": "Brand visibility",
+     "description": "Logo, posts, stage mention.",
+     "weight": 20
+    },
+    {
+     "name": "Value for money",
+     "description": "Cost per guest.",
+     "weight": 15
+    }
+   ],
+   "tiers": [
+    {
+     "name": "Digital partner",
+     "total": 1800,
+     "summary": "300 data packs · Wi-Fi station · $200 cash"
+    },
+    {
+     "name": "Supporter",
+     "total": 480,
+     "summary": "120 data packs"
+    }
+   ],
+   "past": [
+    {
+     "name": "Battambang Code Club Camp",
+     "img": "img/workshop.jpg",
+     "meta": "150 students · data packs · report delivered"
+    }
+   ],
+   "demo": true,
+   "updatedAt": 1797077799115,
+   "budget": {
+    "period": "Jan–Mar 2027",
+    "cash": 4000,
+    "inkind": 8000,
+    "since": 1795349799115
+   }
+  },
+  {
+   "id": "l-aba",
+   "orgId": "o-aba",
+   "published": true,
+   "closes": 55,
+   "title": "Education, startup and money-skills events",
+   "about": "Notebooks, QR payment set-up for stalls, and up to $5,000 for education and startup events. We back events that teach money skills.",
+   "objective": "Teach young people money skills and grow ABA PAY use",
+   "gives": [
+    {
+     "id": "g-aba-books",
+     "category": "products",
+     "label": "Notebooks and pens",
+     "detail": "$3 a set",
+     "unit": "sets",
+     "unitValue": 3,
+     "maxQty": 600,
+     "max": 1800,
+     "match": "student|learn|education|workshop|school",
+     "source": {
+      "page": 3
+     }
+    },
+    {
+     "id": "g-aba-qr",
+     "category": "services",
+     "label": "ABA PAY QR set-up for stalls",
+     "detail": "Staff on site",
+     "value": 500,
+     "max": 500,
+     "match": "payment|qr|cashless|stall|pay",
+     "source": {
+      "page": 4
+     }
+    },
+    {
+     "id": "g-aba-cash",
+     "category": "cash",
+     "label": "Cash",
+     "detail": "Prize money",
+     "max": 5000,
+     "match": "prize|cash|startup|founder",
+     "source": {
+      "page": 5
+     }
+    }
+   ],
+   "wants": [
+    {
+     "id": "w-aba-logo",
+     "label": "Logo on the main screen",
+     "starred": true,
+     "match": "logo|screen|backdrop"
+    },
+    {
+     "id": "w-aba-stage",
+     "label": "A short stage slot",
+     "starred": true,
+     "match": "stage|judge|speak"
+    },
+    {
+     "id": "w-aba-qr",
+     "label": "QR payments on site",
+     "starred": true,
+     "match": "qr|payment"
+    },
+    {
+     "id": "w-aba-booth",
+     "label": "Booth",
+     "match": "booth"
+    }
+   ],
+   "requirements": [
+    {
+     "id": "q-aba-city",
+     "label": "In Phnom Penh, Siem Reap or Battambang",
+     "type": "rule",
+     "rule": {
+      "kind": "city",
+      "value": [
+       "Phnom Penh",
+       "Siem Reap",
+       "Battambang"
+      ]
+     }
+    },
+    {
+     "id": "q-aba-guests",
+     "label": "200+ guests",
+     "type": "rule",
+     "rule": {
+      "kind": "minGuests",
+      "value": 200
+     }
+    },
+    {
+     "id": "q-aba-notice",
+     "label": "30+ days' notice",
+     "type": "rule",
+     "rule": {
+      "kind": "notice",
+      "value": 30
+     }
+    },
+    {
+     "id": "q-aba-need",
+     "label": "Education, startup or payments",
+     "type": "rule",
+     "rule": {
+      "kind": "need",
+      "value": "student|startup|education|money|founder|payment|finance|learn"
+     }
+    },
+    {
+     "id": "q-aba-max",
+     "label": "$5,000 or less in total",
+     "type": "rule",
+     "rule": {
+      "kind": "maxTotal",
+      "value": 5000
+     }
+    }
+   ],
+   "criteria": [
+    {
+     "name": "Learning value",
+     "description": "Guests learn a skill.",
+     "weight": 30
+    },
+    {
+     "name": "Payments on site",
+     "description": "Chance to use ABA PAY.",
+     "weight": 25
+    },
+    {
+     "name": "Audience size",
+     "description": "Number of guests.",
+     "weight": 25
+    },
+    {
+     "name": "Brand visibility",
+     "description": "Screen, stage and posts.",
+     "weight": 20
+    }
+   ],
+   "tiers": [
+    {
+     "name": "Main partner",
+     "total": 4000,
+     "summary": "$3,000 prize money · QR set-up · 150 notebooks"
+    }
+   ],
+   "past": [
+    {
+     "name": "Startup Weekend Phnom Penh 2026",
+     "img": "img/startup-weekend.jpg",
+     "meta": "260 founders · prize money · report delivered"
+    }
+   ],
+   "demo": true,
+   "updatedAt": 1797077799115,
+   "budget": {
+    "period": "Jan–Mar 2027",
+    "cash": 6000,
+    "inkind": 12000,
+    "since": 1795349799115
+   }
+  },
+  {
+   "id": "l-brown",
+   "orgId": "o-brown",
+   "published": true,
+   "closes": 28,
+   "title": "Coffee and prizes for creative events",
+   "about": "Iced coffee, gift vouchers and a small space for creative, music and late-night events in Phnom Penh.",
+   "objective": "Be the coffee young creatives choose",
+   "gives": [
+    {
+     "id": "g-brown-coffee",
+     "category": "products",
+     "label": "Iced coffee",
+     "detail": "$2 a cup",
+     "unit": "cups",
+     "unitValue": 2,
+     "maxQty": 300,
+     "max": 600,
+     "match": "coffee|overnight|night|mentor|snack|drink",
+     "source": {
+      "page": 1
+     }
+    },
+    {
+     "id": "g-brown-voucher",
+     "category": "promo",
+     "label": "Gift vouchers",
+     "detail": "$5 each",
+     "unit": "vouchers",
+     "unitValue": 5,
+     "maxQty": 100,
+     "max": 500,
+     "match": "prize|winner|voucher",
+     "source": {
+      "page": 1
+     }
+    },
+    {
+     "id": "g-brown-space",
+     "category": "services",
+     "label": "A space for small events",
+     "detail": "Up to 40 people",
+     "value": 150,
+     "max": 150,
+     "match": "workshop|meetup|space",
+     "source": {
+      "page": 2
+     }
+    }
+   ],
+   "wants": [
+    {
+     "id": "w-brown-corner",
+     "label": "Coffee corner with our logo",
+     "starred": true,
+     "match": "coffee|corner|booth"
+    },
+    {
+     "id": "w-brown-ig",
+     "label": "Instagram post",
+     "starred": true,
+     "match": "post|instagram|announcement"
+    },
+    {
+     "id": "w-brown-stage",
+     "label": "Mention on stage",
+     "match": "stage|thank"
+    }
+   ],
+   "requirements": [
+    {
+     "id": "q-brown-city",
+     "label": "In Phnom Penh",
+     "type": "rule",
+     "rule": {
+      "kind": "city",
+      "value": [
+       "Phnom Penh"
+      ]
+     }
+    },
+    {
+     "id": "q-brown-guests",
+     "label": "100+ guests",
+     "type": "rule",
+     "rule": {
+      "kind": "minGuests",
+      "value": 100
+     }
+    },
+    {
+     "id": "q-brown-notice",
+     "label": "14+ days' notice",
+     "type": "rule",
+     "rule": {
+      "kind": "notice",
+      "value": 14
+     }
+    },
+    {
+     "id": "q-brown-need",
+     "label": "Creative, music or late-night",
+     "type": "rule",
+     "rule": {
+      "kind": "need",
+      "value": "coffee|creative|art|music|mentor|night|overnight|hackathon"
+     }
+    }
+   ],
+   "criteria": [
+    {
+     "name": "Creative audience",
+     "description": "",
+     "weight": 40
+    },
+    {
+     "name": "Coffee moment",
+     "description": "A time guests need coffee.",
+     "weight": 40
+    },
+    {
+     "name": "Visibility",
+     "description": "",
+     "weight": 20
+    }
+   ],
+   "tiers": [
+    {
+     "name": "Coffee partner",
+     "total": 500,
+     "summary": "200 iced coffees · 20 vouchers"
+    }
+   ],
+   "past": [],
+   "demo": true,
+   "updatedAt": 1797077799115,
+   "budget": {
+    "period": "Jan–Mar 2027",
+    "cash": 500,
+    "inkind": 2000,
+    "since": 1795349799115
+   }
+  },
+  {
+   "id": "l-lucky",
+   "orgId": "o-lucky",
+   "published": true,
+   "closes": 33,
+   "title": "Water and snacks for long events",
+   "about": "Drinking water, snacks and up to $800 for long or outdoor events in Phnom Penh and Sihanoukville.",
+   "objective": "Be the supermarket families think of",
+   "gives": [
+    {
+     "id": "g-lucky-water",
+     "category": "products",
+     "label": "Water and snacks",
+     "detail": "$1 a pack",
+     "unit": "packs",
+     "unitValue": 1,
+     "maxQty": 800,
+     "max": 800,
+     "match": "water|snack|food|drink|run|finish|outdoor|long",
+     "source": {
+      "page": 1
+     }
+    },
+    {
+     "id": "g-lucky-cash",
+     "category": "cash",
+     "label": "Cash",
+     "detail": "",
+     "max": 800,
+     "match": "cash|ingredient|prize",
+     "source": {
+      "page": 2
+     }
+    }
+   ],
+   "wants": [
+    {
+     "id": "w-lucky-banner",
+     "label": "Logo on the banner",
+     "starred": true,
+     "match": "logo|banner|backdrop"
+    },
+    {
+     "id": "w-lucky-sample",
+     "label": "Sampling booth",
+     "starred": true,
+     "match": "booth|sampling"
+    },
+    {
+     "id": "w-lucky-post",
+     "label": "Announcement post",
+     "match": "post|announcement"
+    }
+   ],
+   "requirements": [
+    {
+     "id": "q-lucky-city",
+     "label": "In Phnom Penh or Sihanoukville",
+     "type": "rule",
+     "rule": {
+      "kind": "city",
+      "value": [
+       "Phnom Penh",
+       "Sihanoukville"
+      ]
+     }
+    },
+    {
+     "id": "q-lucky-guests",
+     "label": "300+ guests",
+     "type": "rule",
+     "rule": {
+      "kind": "minGuests",
+      "value": 300
+     }
+    },
+    {
+     "id": "q-lucky-notice",
+     "label": "21+ days' notice",
+     "type": "rule",
+     "rule": {
+      "kind": "notice",
+      "value": 21
+     }
+    },
+    {
+     "id": "q-lucky-need",
+     "label": "Guests need water or food",
+     "type": "rule",
+     "rule": {
+      "kind": "need",
+      "value": "water|snack|food|drink|overnight|run|outdoor"
+     }
+    }
+   ],
+   "criteria": [
+    {
+     "name": "Families and crowds",
+     "description": "",
+     "weight": 50
+    },
+    {
+     "name": "Sampling chance",
+     "description": "",
+     "weight": 30
+    },
+    {
+     "name": "Visibility",
+     "description": "",
+     "weight": 20
+    }
+   ],
+   "tiers": [],
+   "past": [],
+   "demo": true,
+   "updatedAt": 1797077799115,
+   "budget": {
+    "period": "Jan–Mar 2027",
+    "cash": 800,
+    "inkind": 2200,
+    "since": 1795349799115
+   }
+  },
+  {
+   "id": "l-monument",
+   "orgId": "o-monument",
+   "published": true,
+   "closes": 45,
+   "title": "Books as prizes for learning events",
+   "about": "Books as prizes and a pop-up book stall for learning, reading and student events.",
+   "objective": "Get more young Cambodians reading",
+   "gives": [
+    {
+     "id": "g-mb-books",
+     "category": "products",
+     "label": "Books as prizes",
+     "detail": "$10 each",
+     "unit": "books",
+     "unitValue": 10,
+     "maxQty": 50,
+     "max": 500,
+     "match": "prize|winner|book|read|learn",
+     "source": {
+      "page": 1
+     }
+    },
+    {
+     "id": "g-mb-stall",
+     "category": "services",
+     "label": "Pop-up book stall",
+     "detail": "Staffed by our team",
+     "value": 200,
+     "max": 200,
+     "match": "stall|book|fair",
+     "source": {
+      "page": 1
+     }
+    }
+   ],
+   "wants": [
+    {
+     "id": "w-mb-stall",
+     "label": "Pop-up stall on site",
+     "starred": true,
+     "match": "stall|booth"
+    },
+    {
+     "id": "w-mb-cert",
+     "label": "Logo on certificates",
+     "starred": true,
+     "match": "certificate|logo"
+    },
+    {
+     "id": "w-mb-post",
+     "label": "Announcement post",
+     "match": "post|announcement"
+    }
+   ],
+   "requirements": [
+    {
+     "id": "q-mb-city",
+     "label": "In Phnom Penh or Siem Reap",
+     "type": "rule",
+     "rule": {
+      "kind": "city",
+      "value": [
+       "Phnom Penh",
+       "Siem Reap"
+      ]
+     }
+    },
+    {
+     "id": "q-mb-guests",
+     "label": "50+ guests",
+     "type": "rule",
+     "rule": {
+      "kind": "minGuests",
+      "value": 50
+     }
+    },
+    {
+     "id": "q-mb-notice",
+     "label": "21+ days' notice",
+     "type": "rule",
+     "rule": {
+      "kind": "notice",
+      "value": 21
+     }
+    },
+    {
+     "id": "q-mb-need",
+     "label": "Learning or reading",
+     "type": "rule",
+     "rule": {
+      "kind": "need",
+      "value": "learn|read|book|literacy|writing|school"
+     }
+    },
+    {
+     "id": "q-mb-kids",
+     "label": "Do you run a reading or writing activity?",
+     "type": "yes_no",
+     "accept": [
+      "yes"
+     ]
+    }
+   ],
+   "criteria": [
+    {
+     "name": "Learning focus",
+     "description": "",
+     "weight": 50
+    },
+    {
+     "name": "Young readers",
+     "description": "",
+     "weight": 30
+    },
+    {
+     "name": "Visibility",
+     "description": "",
+     "weight": 20
+    }
+   ],
+   "tiers": [],
+   "past": [
+    {
+     "name": "Mekong Youth Hack 2026",
+     "img": "img/hackathon.jpg",
+     "meta": "380 students · books as prizes · report delivered"
+    }
+   ],
+   "demo": true,
+   "updatedAt": 1797077799115,
+   "budget": {
+    "period": "Jan–Mar 2027",
+    "cash": 0,
+    "inkind": 900,
+    "since": 1795349799115
+   }
+  }
+ ],
+ "requests": [
+  {
+   "demo": true,
+   "answers": {
+    "q-grab-codes": "yes"
+   },
+   "report": null,
+   "decline": null,
+   "phone": "+855 12 345 678",
+   "currency": "USD",
+   "paidFc": 10,
+   "id": "r-myh-grab",
+   "eventId": "e-myh27",
+   "listingId": "l-grab",
+   "orgId": "o-myn",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 900,
+     "qty": 600,
+     "note": "On the ticket confirmation"
+    },
+    {
+     "giveId": "g-grab-zone",
+     "label": "Branded pick-up zone with marshals",
+     "value": 300,
+     "note": "Saturday 10 pm to 1 am"
+    },
+    {
+     "giveId": "g-grab-cash",
+     "label": "Cash",
+     "value": 900,
+     "note": "Late-night shuttle buses"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-zone",
+     "label": "Pick-up zone at the entrance",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 2
+    },
+    {
+     "wantId": "w-grab-ticket",
+     "label": "Ride code on tickets",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-logo",
+     "label": "Logo on the backdrop",
+     "on": true
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Ride partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 900,
+       "qty": 600,
+       "note": "On the ticket confirmation"
+      },
+      {
+       "giveId": "g-grab-zone",
+       "label": "Branded pick-up zone with marshals",
+       "value": 300,
+       "note": "Saturday 10 pm to 1 am"
+      },
+      {
+       "giveId": "g-grab-cash",
+       "label": "Cash",
+       "value": 900,
+       "note": "Late-night shuttle buses"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-zone",
+       "label": "Pick-up zone at the entrance",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 2
+      },
+      {
+       "wantId": "w-grab-ticket",
+       "label": "Ride code on tickets",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-logo",
+       "label": "Logo on the backdrop",
+       "on": true
+      }
+     ]
+    },
+    {
+     "id": "t2",
+     "name": "Ride codes only",
+     "main": false,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 900,
+       "qty": 600
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 1
+      },
+      {
+       "wantId": "w-grab-ticket",
+       "label": "Ride code on tickets",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "note": "Our hall closes at midnight on day one, so 600 students need a safe ride home. We'd love Grab to be our ride partner: a branded pick-up zone at the entrance, two announcement posts, and your ride code on every ticket.",
+   "telegram": "sokha_myn",
+   "talkMode": "desk",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1797164199115,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1797250599116,
+     "by": "system",
+     "source": "system"
+    },
+    {
+     "to": "talking",
+     "at": 1797855399116,
+     "by": "sponsor",
+     "source": "telegram"
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1797164199115,
+   "updatedAt": 1797855399116,
+   "status": "talking"
+  },
+  {
+   "demo": true,
+   "answers": {},
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 10,
+   "id": "r-boot-smart",
+   "eventId": "e-boot",
+   "listingId": "l-smart",
+   "orgId": "o-myn",
+   "sponsorOrgId": "o-smart",
+   "items": [
+    {
+     "giveId": "g-smart-data",
+     "label": "10 GB data packs",
+     "value": 480,
+     "qty": 120
+    },
+    {
+     "giveId": "g-smart-cash",
+     "label": "Cash",
+     "value": 250,
+     "note": "Laptop rental"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-smart-logo",
+     "label": "Logo on the backdrop",
+     "on": true
+    },
+    {
+     "wantId": "w-smart-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 1
+    },
+    {
+     "wantId": "w-smart-stage",
+     "label": "Thank-you on stage",
+     "on": true
+    }
+   ],
+   "note": "Our learners need mobile data to practise at home. We'd love Smart to keep them online for the nine days.",
+   "telegram": "sokha_myn",
+   "talkMode": "link",
+   "agreed": {
+    "tierId": "t1",
+    "tierName": "Partner",
+    "total": 730,
+    "by": "organizer",
+    "at": 1797682599116
+   },
+   "history": [
+    {
+     "to": "sent",
+     "at": 1796213799116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1796300199116,
+     "by": "system",
+     "source": "system"
+    },
+    {
+     "to": "talking",
+     "at": 1796904999116,
+     "by": "sponsor",
+     "source": "web"
+    },
+    {
+     "to": "agreed",
+     "at": 1797682599116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-smart-data",
+       "label": "10 GB data packs",
+       "value": 480,
+       "qty": 120
+      },
+      {
+       "giveId": "g-smart-cash",
+       "label": "Cash",
+       "value": 250,
+       "note": "Laptop rental"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-smart-logo",
+       "label": "Logo on the backdrop",
+       "on": true
+      },
+      {
+       "wantId": "w-smart-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 1
+      },
+      {
+       "wantId": "w-smart-stage",
+       "label": "Thank-you on stage",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "createdAt": 1796213799116,
+   "updatedAt": 1797682599116,
+   "status": "agreed"
+  },
+  {
+   "demo": true,
+   "answers": {},
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 10,
+   "id": "r-myh-brown",
+   "eventId": "e-myh27",
+   "listingId": "l-brown",
+   "orgId": "o-myn",
+   "sponsorOrgId": "o-brown",
+   "items": [
+    {
+     "giveId": "g-brown-coffee",
+     "label": "Iced coffee",
+     "value": 400,
+     "qty": 200,
+     "note": "Overnight on Saturday"
+    },
+    {
+     "giveId": "g-brown-voucher",
+     "label": "Gift vouchers",
+     "value": 100,
+     "qty": 20,
+     "note": "Prizes for the top teams"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-brown-corner",
+     "label": "Coffee corner with our logo",
+     "on": true
+    },
+    {
+     "wantId": "w-brown-ig",
+     "label": "Instagram post",
+     "on": true,
+     "qty": 1
+    }
+   ],
+   "note": "Six hundred students coding through the night will need a lot of coffee. A Brown Coffee corner would be the heart of the hall.",
+   "telegram": "sokha_myn",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1797682599116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1797855399116,
+     "by": "system",
+     "source": "system"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-brown-coffee",
+       "label": "Iced coffee",
+       "value": 400,
+       "qty": 200,
+       "note": "Overnight on Saturday"
+      },
+      {
+       "giveId": "g-brown-voucher",
+       "label": "Gift vouchers",
+       "value": 100,
+       "qty": 20,
+       "note": "Prizes for the top teams"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-brown-corner",
+       "label": "Coffee corner with our logo",
+       "on": true
+      },
+      {
+       "wantId": "w-brown-ig",
+       "label": "Instagram post",
+       "on": true,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1797682599116,
+   "updatedAt": 1797855399116,
+   "status": "opened"
+  },
+  {
+   "demo": true,
+   "answers": {},
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 10,
+   "id": "r-myh-aba",
+   "eventId": "e-myh27",
+   "listingId": "l-aba",
+   "orgId": "o-myn",
+   "sponsorOrgId": "o-aba",
+   "items": [
+    {
+     "giveId": "g-aba-books",
+     "label": "Notebooks and pens",
+     "value": 1800,
+     "qty": 600
+    },
+    {
+     "giveId": "g-aba-cash",
+     "label": "Cash",
+     "value": 500,
+     "note": "Prize money"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-aba-logo",
+     "label": "Logo on the main screen",
+     "on": true
+    },
+    {
+     "wantId": "w-aba-stage",
+     "label": "A short stage slot",
+     "on": true
+    }
+   ],
+   "note": "Students are building payment apps all weekend: a perfect stage for ABA.",
+   "telegram": "sokha_myn",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1796559399116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-aba-books",
+       "label": "Notebooks and pens",
+       "value": 1800,
+       "qty": 600
+      },
+      {
+       "giveId": "g-aba-cash",
+       "label": "Cash",
+       "value": 500,
+       "note": "Prize money"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-aba-logo",
+       "label": "Logo on the main screen",
+       "on": true
+      },
+      {
+       "wantId": "w-aba-stage",
+       "label": "A short stage slot",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1796559399116,
+   "updatedAt": 1796559399116,
+   "status": "sent"
+  },
+  {
+   "demo": true,
+   "answers": {},
+   "report": {
+    "guests": 380,
+    "numbers": [
+     {
+      "label": "Books given as prizes",
+      "value": "30"
+     }
+    ],
+    "proofs": [],
+    "summary": "380 students came. All 30 books went to the winning teams, and the pop-up stall sold 112 books over the weekend.",
+    "sentAt": 1775304999116
+   },
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-myh26-mb",
+   "eventId": "e-myh26",
+   "listingId": "l-monument",
+   "orgId": "o-myn",
+   "sponsorOrgId": "o-monument",
+   "items": [
+    {
+     "giveId": "g-mb-books",
+     "label": "Books as prizes",
+     "value": 300,
+     "qty": 30
+    },
+    {
+     "giveId": "g-mb-stall",
+     "label": "Pop-up book stall",
+     "value": 200
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-mb-stall",
+     "label": "Pop-up stall on site",
+     "on": true
+    },
+    {
+     "wantId": "w-mb-cert",
+     "label": "Logo on certificates",
+     "on": true
+    }
+   ],
+   "note": "",
+   "telegram": "sokha_myn",
+   "agreed": {
+    "tierId": "t1",
+    "tierName": "Partner",
+    "total": 500,
+    "by": "sponsor",
+    "at": 1769429799116
+   },
+   "history": [
+    {
+     "to": "sent",
+     "at": 1766837799116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1767010599116,
+     "by": "system",
+     "source": "system"
+    },
+    {
+     "to": "talking",
+     "at": 1767701799116,
+     "by": "sponsor",
+     "source": "web"
+    },
+    {
+     "to": "agreed",
+     "at": 1769429799116,
+     "by": "sponsor",
+     "source": "web"
+    },
+    {
+     "to": "done",
+     "at": 1775304999116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-mb-books",
+       "label": "Books as prizes",
+       "value": 300,
+       "qty": 30
+      },
+      {
+       "giveId": "g-mb-stall",
+       "label": "Pop-up book stall",
+       "value": 200
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-mb-stall",
+       "label": "Pop-up stall on site",
+       "on": true
+      },
+      {
+       "wantId": "w-mb-cert",
+       "label": "Logo on certificates",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "createdAt": 1766837799116,
+   "updatedAt": 1775304999116,
+   "status": "done"
+  },
+  {
+   "demo": true,
+   "answers": {
+    "q-grab-codes": "yes"
+   },
+   "report": null,
+   "decline": null,
+   "phone": "+855 17 555 210",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-run-grab",
+   "eventId": "e-run",
+   "listingId": "l-grab",
+   "orgId": "o-arc",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 1500,
+     "qty": 1000,
+     "note": "Emailed with the race confirmation"
+    },
+    {
+     "giveId": "g-grab-zone",
+     "label": "Branded pick-up zone with marshals",
+     "value": 300,
+     "note": "Saturday 4 am to 6 am"
+    },
+    {
+     "giveId": "g-grab-cash",
+     "label": "Cash",
+     "value": 900,
+     "note": "Shuttle vans from town"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-zone",
+     "label": "Pick-up zone at the start",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 1
+    },
+    {
+     "wantId": "w-grab-ticket",
+     "label": "Ride code on the confirmation",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-logo",
+     "label": "Logo on tickets",
+     "on": true
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Start-line partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 1500,
+       "qty": 1000,
+       "note": "Emailed with the race confirmation"
+      },
+      {
+       "giveId": "g-grab-zone",
+       "label": "Branded pick-up zone with marshals",
+       "value": 300,
+       "note": "Saturday 4 am to 6 am"
+      },
+      {
+       "giveId": "g-grab-cash",
+       "label": "Cash",
+       "value": 900,
+       "note": "Shuttle vans from town"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-zone",
+       "label": "Pick-up zone at the start",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 1
+      },
+      {
+       "wantId": "w-grab-ticket",
+       "label": "Ride code on the confirmation",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-logo",
+       "label": "Logo on tickets",
+       "on": true
+      }
+     ]
+    },
+    {
+     "id": "t2",
+     "name": "Supporter",
+     "main": false,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 1200,
+       "qty": 800
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "note": "1,200 runners need to reach the west gate before 5:30. A Grab pick-up zone and ride codes would get everyone to the start safely.",
+   "telegram": "dara_runs",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1797855399116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1797855399116,
+   "updatedAt": 1797855399116,
+   "status": "sent"
+  },
+  {
+   "demo": true,
+   "answers": {
+    "q-grab-codes": "yes"
+   },
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-indie-grab",
+   "eventId": "e-indie",
+   "listingId": "l-grab",
+   "orgId": "o-slk",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 1200,
+     "qty": 800
+    },
+    {
+     "giveId": "g-grab-cash",
+     "label": "Cash",
+     "value": 600,
+     "note": "Late-night shuttle"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 2
+    },
+    {
+     "wantId": "w-grab-ticket",
+     "label": "Ride code on tickets",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-logo",
+     "label": "Logo on the stage screen",
+     "on": true
+    }
+   ],
+   "note": "Our show ends after midnight. We want every fan to get home safely with Grab.",
+   "telegram": "soundlab_kh",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1797768999116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 1200,
+       "qty": 800
+      },
+      {
+       "giveId": "g-grab-cash",
+       "label": "Cash",
+       "value": 600,
+       "note": "Late-night shuttle"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 2
+      },
+      {
+       "wantId": "w-grab-ticket",
+       "label": "Ride code on tickets",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-logo",
+       "label": "Logo on the stage screen",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1797768999116,
+   "updatedAt": 1797768999116,
+   "status": "sent"
+  },
+  {
+   "demo": true,
+   "answers": {
+    "q-grab-codes": "no"
+   },
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-food-grab",
+   "eventId": "e-food",
+   "listingId": "l-grab",
+   "orgId": "o-rfc",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 1500,
+     "qty": 1000
+    },
+    {
+     "giveId": "g-grab-zone",
+     "label": "Branded pick-up zone with marshals",
+     "value": 300
+    },
+    {
+     "giveId": "g-grab-cash",
+     "label": "Cash",
+     "value": 1000,
+     "note": "Best-stall prize"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-zone",
+     "label": "Pick-up zone at the gate",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 2
+    },
+    {
+     "wantId": "w-grab-logo",
+     "label": "Logo on the backdrop",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-booth",
+     "label": "Booth",
+     "on": true
+    }
+   ],
+   "note": "3,000 guests leave the riverside at the same time. A Grab pick-up zone would make the end of the night calm and safe.",
+   "telegram": "nary_rfc",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1797768999116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1797855399116,
+     "by": "system",
+     "source": "system"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 1500,
+       "qty": 1000
+      },
+      {
+       "giveId": "g-grab-zone",
+       "label": "Branded pick-up zone with marshals",
+       "value": 300
+      },
+      {
+       "giveId": "g-grab-cash",
+       "label": "Cash",
+       "value": 1000,
+       "note": "Best-stall prize"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-zone",
+       "label": "Pick-up zone at the gate",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 2
+      },
+      {
+       "wantId": "w-grab-logo",
+       "label": "Logo on the backdrop",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-booth",
+       "label": "Booth",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1797768999116,
+   "updatedAt": 1797855399116,
+   "status": "opened"
+  },
+  {
+   "demo": true,
+   "answers": {
+    "q-grab-codes": "yes"
+   },
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-clean-grab",
+   "eventId": "e-clean",
+   "listingId": "l-grab",
+   "orgId": "o-gpv",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 375,
+     "qty": 250
+    },
+    {
+     "giveId": "g-grab-cash",
+     "label": "Cash",
+     "value": 225,
+     "note": "Rubbish bags and gloves"
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 1
+    }
+   ],
+   "note": "Our volunteers start at 6 am across the river. Ride codes would get them there on time.",
+   "telegram": "piseth_green",
+   "history": [
+    {
+     "to": "sent",
+     "at": 1797682599116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 375,
+       "qty": 250
+      },
+      {
+       "giveId": "g-grab-cash",
+       "label": "Cash",
+       "value": 225,
+       "note": "Rubbish bags and gloves"
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 1
+      }
+     ]
+    }
+   ],
+   "agreed": null,
+   "createdAt": 1797682599116,
+   "updatedAt": 1797682599116,
+   "status": "sent"
+  },
+  {
+   "demo": true,
+   "answers": {
+    "q-grab-codes": "yes"
+   },
+   "report": null,
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-lantern-grab",
+   "eventId": "e-lantern",
+   "listingId": "l-grab",
+   "orgId": "o-sra",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 900,
+     "qty": 600
+    },
+    {
+     "giveId": "g-grab-zone",
+     "label": "Branded pick-up zone with marshals",
+     "value": 300
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-zone",
+     "label": "Pick-up zone at the end of the walk",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 2
+    },
+    {
+     "wantId": "w-grab-ticket",
+     "label": "Ride code on tickets",
+     "on": true
+    }
+   ],
+   "note": "Families walk back to hotels across town at 10 pm. Grab would make it easy.",
+   "telegram": "kanha_arts",
+   "talkMode": "desk",
+   "agreed": {
+    "tierId": "t1",
+    "tierName": "Partner",
+    "total": 1200,
+    "by": "sponsor",
+    "at": 1797509799116
+   },
+   "history": [
+    {
+     "to": "sent",
+     "at": 1796127399116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1796213799116,
+     "by": "system",
+     "source": "system"
+    },
+    {
+     "to": "talking",
+     "at": 1796645799116,
+     "by": "sponsor",
+     "source": "telegram"
+    },
+    {
+     "to": "agreed",
+     "at": 1797509799116,
+     "by": "sponsor",
+     "source": "telegram"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 900,
+       "qty": 600
+      },
+      {
+       "giveId": "g-grab-zone",
+       "label": "Branded pick-up zone with marshals",
+       "value": 300
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-zone",
+       "label": "Pick-up zone at the end of the walk",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 2
+      },
+      {
+       "wantId": "w-grab-ticket",
+       "label": "Ride code on tickets",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "createdAt": 1796127399116,
+   "updatedAt": 1797509799116,
+   "status": "agreed"
+  },
+  {
+   "demo": true,
+   "answers": {},
+   "report": {
+    "guests": 3100,
+    "numbers": [
+     {
+      "label": "Ride codes used",
+      "value": "812"
+     }
+    ],
+    "proofs": [],
+    "summary": "3,100 guests came and 812 ride codes were used. The pick-up zone moved about 400 cars between 9 pm and midnight.",
+    "sentAt": 1771157799116
+   },
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-food26-grab",
+   "eventId": "e-food26",
+   "listingId": "l-grab",
+   "orgId": "o-rfc",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 1500,
+     "qty": 1000
+    },
+    {
+     "giveId": "g-grab-zone",
+     "label": "Branded pick-up zone with marshals",
+     "value": 300
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-zone",
+     "label": "Pick-up zone at the gate",
+     "on": true
+    },
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 2
+    }
+   ],
+   "note": "",
+   "telegram": "nary_rfc",
+   "agreed": {
+    "tierId": "t1",
+    "tierName": "Partner",
+    "total": 1800,
+    "by": "sponsor",
+    "at": 1768565799116
+   },
+   "history": [
+    {
+     "to": "sent",
+     "at": 1765973799116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1766060199116,
+     "by": "system",
+     "source": "system"
+    },
+    {
+     "to": "talking",
+     "at": 1766837799116,
+     "by": "sponsor",
+     "source": "web"
+    },
+    {
+     "to": "agreed",
+     "at": 1768565799116,
+     "by": "sponsor",
+     "source": "web"
+    },
+    {
+     "to": "done",
+     "at": 1771157799116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 1500,
+       "qty": 1000
+      },
+      {
+       "giveId": "g-grab-zone",
+       "label": "Branded pick-up zone with marshals",
+       "value": 300
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-zone",
+       "label": "Pick-up zone at the gate",
+       "on": true
+      },
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 2
+      }
+     ]
+    }
+   ],
+   "createdAt": 1765973799116,
+   "updatedAt": 1771157799116,
+   "status": "done"
+  },
+  {
+   "demo": true,
+   "answers": {},
+   "report": {
+    "guests": 640,
+    "numbers": [
+     {
+      "label": "Ride codes used",
+      "value": "377"
+     }
+    ],
+    "proofs": [],
+    "summary": "640 fans came and 377 ride codes were used after the show.",
+    "sentAt": 1790165799116
+   },
+   "decline": null,
+   "phone": "",
+   "currency": "USD",
+   "paidFc": 0,
+   "id": "r-indie6-grab",
+   "eventId": "e-indie6",
+   "listingId": "l-grab",
+   "orgId": "o-slk",
+   "sponsorOrgId": "o-grab",
+   "items": [
+    {
+     "giveId": "g-grab-codes",
+     "label": "GrabCar / GrabTuk ride codes",
+     "value": 900,
+     "qty": 600
+    }
+   ],
+   "returns": [
+    {
+     "wantId": "w-grab-post",
+     "label": "Announcement post",
+     "on": true,
+     "qty": 1
+    },
+    {
+     "wantId": "w-grab-ticket",
+     "label": "Ride code on tickets",
+     "on": true
+    }
+   ],
+   "note": "",
+   "telegram": "soundlab_kh",
+   "agreed": {
+    "tierId": "t1",
+    "tierName": "Partner",
+    "total": 900,
+    "by": "organizer",
+    "at": 1788437799116
+   },
+   "history": [
+    {
+     "to": "sent",
+     "at": 1786709799116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "opened",
+     "at": 1786882599116,
+     "by": "system",
+     "source": "system"
+    },
+    {
+     "to": "talking",
+     "at": 1787573799116,
+     "by": "sponsor",
+     "source": "web"
+    },
+    {
+     "to": "agreed",
+     "at": 1788437799116,
+     "by": "organizer",
+     "source": "web"
+    },
+    {
+     "to": "done",
+     "at": 1790165799116,
+     "by": "organizer",
+     "source": "web"
+    }
+   ],
+   "tiers": [
+    {
+     "id": "t1",
+     "name": "Partner",
+     "main": true,
+     "items": [
+      {
+       "giveId": "g-grab-codes",
+       "label": "GrabCar / GrabTuk ride codes",
+       "value": 900,
+       "qty": 600
+      }
+     ],
+     "returns": [
+      {
+       "wantId": "w-grab-post",
+       "label": "Announcement post",
+       "on": true,
+       "qty": 1
+      },
+      {
+       "wantId": "w-grab-ticket",
+       "label": "Ride code on tickets",
+       "on": true
+      }
+     ]
+    }
+   ],
+   "createdAt": 1786709799116,
+   "updatedAt": 1790165799116,
+   "status": "done"
+  }
+ ]
+}

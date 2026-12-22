@@ -1,0 +1,117 @@
+"""Who is calling. Every call carries the user's access token (Authorization: Bearer <jwt>).
+
+Live: a Supabase token, checked against the project's JWKS (ES256/RS256), or SUPABASE_JWT_SECRET (HS256, older
+projects), or by asking Supabase Auth (GET /auth/v1/user).
+Local development (DEV_AUTH=true, no Supabase): the backend signs demo users in itself and checks its own HS256 tokens.
+
+`current_me` then loads the person's profile and organization from the database. Every rule in app/services starts
+from this: which org you belong to and whether you're an organizer or a sponsor.
+"""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+
+import httpx
+import jwt
+from fastapi import Header, HTTPException
+
+from . import db
+from .config import settings
+
+
+@dataclass(frozen=True)
+class User:
+    id: str
+    token: str
+    email: str = ""
+
+
+@dataclass(frozen=True)
+class Me:
+    user_id: str
+    org_id: str
+    role: str          # organizer | sponsor
+    name: str
+    email: str
+    token: str = ""
+
+    @property
+    def is_sponsor(self) -> bool:
+        return self.role == "sponsor"
+
+
+@lru_cache(maxsize=1)
+def _jwks() -> jwt.PyJWKClient | None:
+    if not settings.supabase_url:
+        return None
+    return jwt.PyJWKClient(f"{settings.supabase_url}/auth/v1/.well-known/jwks.json", cache_keys=True, lifespan=600)
+
+
+async def _ask_supabase(token: str) -> dict | None:
+    if not settings.supabase_url:
+        return None
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.get(f"{settings.supabase_url}/auth/v1/user", headers={"Authorization": f"Bearer {token}", "apikey": settings.supabase_anon_key})
+    return r.json() if r.status_code == 200 else None
+
+
+def dev_token(user_id: str, email: str, hours: int = 12) -> str:
+    now = int(time.time())
+    return jwt.encode({"sub": user_id, "email": email, "role": "authenticated", "aud": "authenticated", "iss": "roksponsor-dev",
+                       "iat": now, "exp": now + hours * 3600}, settings.dev_jwt_secret, algorithm="HS256")
+
+
+async def verify_token(token: str) -> User:
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError:
+        raise HTTPException(401, "Sign in again: your session token isn't valid.")
+    claims = None
+    try:
+        if settings.dev_auth and header.get("alg") == "HS256" and jwt.decode(token, options={"verify_signature": False}).get("iss") == "roksponsor-dev":
+            claims = jwt.decode(token, settings.dev_jwt_secret, algorithms=["HS256"], audience="authenticated")
+        elif header.get("alg") == "HS256" and settings.supabase_jwt_secret:
+            claims = jwt.decode(token, settings.supabase_jwt_secret, algorithms=["HS256"], audience="authenticated")
+        elif header.get("alg") in ("ES256", "RS256") and _jwks():
+            key = _jwks().get_signing_key_from_jwt(token)
+            claims = jwt.decode(token, key.key, algorithms=[header["alg"]], audience="authenticated")
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(401, "Your session has expired. Sign in again.")
+    except jwt.PyJWTError:
+        claims = None
+    if claims is None:
+        u = await _ask_supabase(token)
+        if not u or not u.get("id"):
+            raise HTTPException(401, "Sign in again: your session isn't valid.")
+        return User(id=u["id"], token=token, email=u.get("email", ""))
+    if claims.get("role") != "authenticated" or not claims.get("sub"):
+        raise HTTPException(401, "Sign in first.")
+    return User(id=claims["sub"], token=token, email=claims.get("email", ""))
+
+
+async def current_user(authorization: str = Header(default="")) -> User:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Sign in first.")
+    return await verify_token(authorization[7:].strip())
+
+
+async def me_for(user: User) -> Me:
+    p = await db.one("select id, org_id, role::text as role, name, email from profiles where id = %s", (user.id,))
+    if not p:
+        raise HTTPException(403, "Your account has no organization yet. Sign up again, or ask us for help.")
+    return Me(user_id=p["id"], org_id=p["org_id"], role=p["role"], name=p["name"], email=p["email"] or user.email, token=user.token)
+
+
+async def current_me(authorization: str = Header(default="")) -> Me:
+    return await me_for(await current_user(authorization))
+
+
+async def optional_me(authorization: str = Header(default="")) -> Me | None:
+    if not authorization.startswith("Bearer "):
+        return None
+    try:
+        return await current_me(authorization)
+    except HTTPException:
+        return None
