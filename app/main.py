@@ -39,20 +39,21 @@ log = logging.getLogger("roksponsor.api")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Serverless (Vercel): connect on the first request that needs the database, and never close the pool on shutdown,
+    # because the platform may shut one part down while another request is still using it.
+    # Always-on server (WORKER_IN_API=true, Render/Docker): connect at start, run the worker, close cleanly at the end.
     stop, task = asyncio.Event(), None
-    if settings.database_url:
+    if settings.database_url and settings.worker_in_api:
         try:  # a wrong DATABASE_URL must not stop the app from starting: /health then says database: false
             await db.open_pool()
         except Exception as e:
             log.error("couldn't connect to the database: %s", e)
-            await db.close_pool()
-        if settings.worker_in_api:
-            task = asyncio.create_task(worker.loop(stop))
+        task = asyncio.create_task(worker.loop(stop))
     yield
-    stop.set()
     if task:
+        stop.set()
         await task
-    await db.close_pool()
+        await db.close_pool()
 
 
 app = FastAPI(title="RokSponsor backend", version="4.0.0", lifespan=lifespan,
@@ -64,6 +65,20 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow
 @app.exception_handler(StarletteHTTPException)
 async def http_error(_: Request, e: StarletteHTTPException):
     return JSONResponse(status_code=e.status_code, content={"error": "No such address on the RokSponsor backend. Try /health." if e.status_code == 404 and e.detail == "Not Found" else e.detail})
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, e: Exception):
+    """Anything unexpected: log it, and answer in the app's usual shape with a hint where there is one."""
+    import psycopg
+    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    if isinstance(e, psycopg.errors.UndefinedTable):
+        return JSONResponse(status_code=500, content={"error": "The database has no RokSponsor tables yet. Run database/schema.sql in Supabase → SQL Editor, then try again."})
+    if isinstance(e, psycopg.errors.UndefinedColumn):
+        return JSONResponse(status_code=500, content={"error": "The database tables are from an older version. Run database/schema.sql again in Supabase → SQL Editor (it keeps your data)."})
+    if isinstance(e, psycopg.OperationalError):
+        return JSONResponse(status_code=503, content={"error": "RokSponsor can't reach its database right now. Try again in a moment."})
+    return JSONResponse(status_code=500, content={"error": "Something went wrong on our side. Try again; if it keeps happening, tell us what you were doing."})
 
 
 class StripApiPrefix:
@@ -117,6 +132,8 @@ async def health():
         target = db.describe_url(settings.database_url)
         try:
             ok, why = await db.val("select true"), ""
+            if not await db.val("select to_regclass('public.jobs') is not null and to_regclass('public.requests') is not null"):
+                ok, why = False, "Connected, but the RokSponsor tables aren't there yet. Run database/schema.sql in Supabase → SQL Editor."
         except Exception as e:
             ok, why = False, await db.diagnose(settings.database_url) or f"{type(e).__name__}: {str(e)[:200]}"
     return {"ok": bool(ok), "database": bool(ok), **({"database_error": why, "database_target": target} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},

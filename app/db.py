@@ -28,16 +28,20 @@ async def open_pool(url: str | None = None) -> AsyncConnectionPool:
     global pool, _loop
     import asyncio
     loop = asyncio.get_running_loop()
-    if pool is not None and _loop is not loop:
+    if pool is not None and (_loop is not loop or pool.closed):   # another loop, or closed by a shutdown: start again
         pool = None
     if pool is None:
-        _loop = loop
         url = url or settings.database_url
         if not url:
             raise RuntimeError("DATABASE_URL is not set")
-        pool = AsyncConnectionPool(url, min_size=1, max_size=settings.db_pool_max, open=False,
-                                   kwargs={"row_factory": dict_row, "autocommit": True, "prepare_threshold": None})
-        await pool.open(wait=True, timeout=8)
+        p = AsyncConnectionPool(url, min_size=1, max_size=settings.db_pool_max, open=False,
+                                kwargs={"row_factory": dict_row, "autocommit": True, "prepare_threshold": None})
+        try:
+            await p.open(wait=True, timeout=8)
+        except Exception:
+            await p.close()
+            raise
+        pool, _loop = p, loop
     return pool
 
 
