@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": [
-    "sin1"
+    "hnd1"
   ],
   "functions": {
     "index.py": {
