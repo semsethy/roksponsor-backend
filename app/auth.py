@@ -26,6 +26,12 @@ class User:
     id: str
     token: str
     email: str = ""
+    name: str = ""          # from the sign-in provider (e.g. Google's full name), used to prefill set-up
+
+
+def _name_from(meta: dict | None) -> str:
+    meta = meta or {}
+    return str(meta.get("full_name") or meta.get("name") or "").strip()[:120]
 
 
 @dataclass(frozen=True)
@@ -100,10 +106,10 @@ async def _verify(token: str) -> User:
         u = await _ask_supabase(token)
         if not u or not u.get("id"):
             raise HTTPException(401, "Sign in again: your session isn't valid.")
-        return User(id=u["id"], token=token, email=u.get("email", ""))
+        return User(id=u["id"], token=token, email=u.get("email", ""), name=_name_from(u.get("user_metadata")))
     if claims.get("role") != "authenticated" or not claims.get("sub"):
         raise HTTPException(401, "Sign in first.")
-    return User(id=claims["sub"], token=token, email=claims.get("email", ""))
+    return User(id=claims["sub"], token=token, email=claims.get("email", ""), name=_name_from(claims.get("user_metadata")))
 
 
 async def current_user(authorization: str = Header(default="")) -> User:
@@ -127,6 +133,10 @@ async def me_for(user: User) -> Me:
     if not p:
         raise HTTPException(403, "Your account has no organization yet. Sign up again, or ask us for help.")
     return Me(user_id=p["id"], org_id=p["org_id"], role=p["role"], name=p["name"], email=p["email"] or user.email, token=user.token)
+
+
+def forget_profile(user_id: str) -> None:
+    _profiles.pop(user_id, None)
 
 
 async def current_me(authorization: str = Header(default="")) -> Me:

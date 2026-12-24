@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import db, worker
 from .agents import followup, screening
 from .ai import gateway
-from .auth import Me, current_me, optional_me
+from .auth import Me, User, current_me, current_user, me_for, optional_me
 from .config import settings
 from .data import DbData, save_local
 from .graphs import listing, match, proposal, request as req
@@ -196,8 +196,17 @@ async def cron_tick(request: Request):
 
 # ---------- me, org, notifications ----------
 @app.get("/v1/me")
-async def get_me(me: Me = Depends(current_me)):
-    return await accounts.session(me)
+async def get_me(user: User = Depends(current_user)):
+    """The session. Someone signed in (e.g. with Google) who hasn't chosen organizer or sponsor yet gets
+    needsOnboarding, and the app shows the "Finish setting up" step."""
+    if not await db.val("select 1 from profiles where id = %s", (user.id,)):
+        return {"profile": None, "org": None, "needsOnboarding": True, "email": user.email, "name": user.name}
+    return await accounts.session(await me_for(user))
+
+
+@app.post("/v1/onboarding")
+async def onboarding(body: dict = Body(...), user: User = Depends(current_user)):
+    return await accounts.complete_signup(user, body)
 
 
 @app.patch("/v1/me")

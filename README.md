@@ -27,6 +27,15 @@ Browser ─► roksponsor-frontend (Vercel, static) ── /api/* ──► roks
 4. Optional demo accounts (password `demo1234`): `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=<secret key> node database/seed/seed.mjs`.
    Before launch, hide them: `update settings set value = 'false' where key = 'demo_accounts';`
 
+### Sign-in: email without a confirmation email, and Google
+- **No confirmation email:** Supabase → **Authentication → Sign In / Providers → Email**, turn **Confirm email** off. New accounts are signed in straight away.
+- **Google:**
+  1. In Google Cloud Console → APIs & Services → Credentials, create an **OAuth client ID** (type: Web application). Under Authorized redirect URIs add `https://<project-ref>.supabase.co/auth/v1/callback`.
+  2. In Supabase → **Authentication → Sign In / Providers → Google**, switch it on and paste the Client ID and Client secret.
+  3. In Supabase → **Authentication → URL Configuration**, add the website address (e.g. `https://roksponsor.vercel.app`) to **Redirect URLs**.
+
+  A first-time Google user picks organizer or sponsor and names their organization on the "Finish setting up" step (`POST /v1/onboarding`).
+
 ### 2. Vercel
 1. Push this repo to GitHub. `index.py`, `app/`, `vercel.json` and `requirements.txt` must be at the top of the repo.
 2. In Vercel, choose **Add New → Project** and import it. Leave **Root Directory** empty; Vercel finds FastAPI in `index.py`.
@@ -101,7 +110,7 @@ Errors are always `{"error": "plain message"}`. The frontend calls these as `/ap
 
 | | |
 |---|---|
-| Session and org | `GET/PATCH /v1/me` · `PATCH /v1/org` · `GET /v1/orgs/{id}` · `POST /v1/telegram/link` · `DELETE /v1/desk` |
+| Session and org | `GET/PATCH /v1/me` · `POST /v1/onboarding` · `PATCH /v1/org` · `GET /v1/orgs/{id}` · `POST /v1/telegram/link` · `DELETE /v1/desk` |
 | Events and listings | `GET /v1/events/mine`, `/open`, `/{id}` · `POST /v1/events` · `GET /v1/listings`, `/mine`, `/{id}` · `PUT /v1/listings/mine` |
 | Requests | `GET /v1/requests`, `/{id}`, `/find` · `POST /v1/requests` · `POST /v1/requests/{id}/open · talk · agree · undo-agree · report · decline · withdraw` |
 | Drafts, invites | `GET/PUT/DELETE /v1/drafts/{event}/{listing}` · `GET /v1/drafts` · `GET/POST /v1/invites` |

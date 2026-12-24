@@ -7,7 +7,7 @@ import secrets
 from .. import db
 from ..auth import Me, dev_token
 from ..config import settings
-from .common import fail, need, notify, setting
+from .common import activity, fail, need, notify, setting
 
 DEMO_PASSWORD = "demo1234"   # shared, published password of the seeded demo accounts (public/js/config.js DEMO)
 
@@ -65,6 +65,43 @@ async def update_org(me: Me, body: dict) -> dict:
 
 async def get_org(me: Me, org_id: str) -> dict | None:
     return await org_view(org_id, me.org_id)
+
+
+# ---------- finishing sign-up (people who signed in with Google, or any account without an organization yet) ----------
+async def complete_signup(user, body: dict) -> dict:
+    """Create the person's organization and profile: what the sign-up trigger does for email sign-ups, for people who
+    came in through Google (Google tells us their email and name, not whether they organize events or sponsor them)."""
+    from ..auth import forget_profile, me_for
+    role = body.get("role")
+    org_name = str(body.get("orgName") or "").strip()[:200]
+    name = str(body.get("name") or user.name or (user.email or "").split("@")[0]).strip()[:120]
+    if role not in ("organizer", "sponsor"):
+        fail("Choose organizer or sponsor.")
+    if not org_name:
+        fail("Add your company name." if role == "sponsor" else "Add your organization name.")
+    if not name:
+        fail("Add your name.")
+    words = org_name.split()
+    mark = (words[0][:1] + words[1][:1] if len(words) > 1 else words[0][:2]).upper()
+    async with db.tx() as c:
+        if await db.val("select 1 from profiles where id = %s", (user.id,), c):
+            fail("Your account is already set up. Sign in again.", 409)
+        org_id = await db.val(
+            """insert into orgs (kind, name, short, mark, color, city, contact_public, team, reply_days)
+               values (%s, %s, %s, %s, %s, 'Phnom Penh', %s, %s, %s) returning id""",
+            (role, org_name, org_name, mark, "#0E8F5A" if role == "sponsor" else "#0F1A16", db.J({"name": name, "role": ""}),
+             db.J([{"name": name, "role": "Owner", "mark": name[:2].upper()}] if role == "sponsor" else []), 3 if role == "sponsor" else None), c)
+        await db.run("insert into org_contacts (org_id, email) values (%s, %s)", (org_id, user.email), c)
+        await db.run("insert into profiles (id, org_id, role, name, email) values (%s, %s, %s, %s, %s)", (user.id, org_id, role, name, user.email), c)
+        if role == "organizer":
+            welcome = int(await setting("welcome_fc", c))
+            await db.run("insert into wallets (org_id, fc) values (%s, %s)", (org_id, welcome), c)
+            await db.run("insert into credit_ledger (org_id, n, balance, text) values (%s, %s, %s, 'Welcome credits')", (org_id, welcome, welcome), c)
+        else:
+            await db.run("insert into billing (org_id) values (%s)", (org_id,), c)
+        await activity("signed_up", org_id=org_id, user_id=user.id, data={"role": role, "via": "complete_signup"}, c=c)
+    forget_profile(user.id)
+    return await session(await me_for(user))
 
 
 # ---------- demo accounts ----------

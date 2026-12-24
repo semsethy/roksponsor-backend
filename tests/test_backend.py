@@ -307,3 +307,22 @@ def test_backend_answers_with_or_without_api_and_explains_404(api):
     assert api.get("/health").json()["database"] is True
     r = api.get("/nope")
     assert r.status_code == 404 and "Try /health" in r.json()["error"]
+
+
+def test_google_sign_in_finishes_set_up(api):
+    """Someone who signed in with Google has an account but no organization yet: /v1/me says so, and
+    /v1/onboarding creates the organization, profile and welcome credits once."""
+    from app import auth
+    uid = "00000000-0000-4000-8000-00000000900d"
+    api.sql("insert into auth.users (id, email) values (%s, 'neary@gmail.com') on conflict do nothing", uid)
+    h = {"Authorization": "Bearer " + auth.dev_token(uid, "neary@gmail.com")}
+    me = api.get("/v1/me", headers=h).json()
+    assert me["needsOnboarding"] is True and me["email"] == "neary@gmail.com"
+    assert api.get("/v1/requests", headers=h).status_code == 403           # nothing else works until set-up is done
+    assert api.post("/v1/onboarding", headers=h, json={"role": "boss", "orgName": "X"}).status_code == 400
+    assert api.post("/v1/onboarding", headers=h, json={"role": "organizer", "orgName": " "}).status_code == 400
+    out = api.post("/v1/onboarding", headers=h, json={"role": "organizer", "orgName": "Kampot Arts Collective", "name": "Neary Sok"}).json()
+    assert out["profile"]["role"] == "organizer" and out["org"]["name"] == "Kampot Arts Collective" and out["org"]["mark"] == "KA"
+    assert api.get("/v1/wallet", headers=h).json()["fc"] == 30
+    assert "needsOnboarding" not in api.get("/v1/me", headers=h).json()
+    assert api.post("/v1/onboarding", headers=h, json={"role": "sponsor", "orgName": "Again"}).status_code == 409
