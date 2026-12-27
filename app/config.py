@@ -49,10 +49,9 @@ class Settings:
     max_file_mb: int = field(default_factory=lambda: int(_env("MAX_FILE_MB", "20")))
     max_pages: int = field(default_factory=lambda: int(_env("MAX_PAGES", "40")))
 
-    # Telegram bot
-    telegram_bot_token: str = field(default_factory=lambda: _env("TELEGRAM_BOT_TOKEN"))
-    telegram_bot_username: str = field(default_factory=lambda: _env("TELEGRAM_BOT_USERNAME", "RokSponsorBot"))
-    telegram_webhook_secret: str = field(default_factory=lambda: _env("TELEGRAM_WEBHOOK_SECRET"))
+    # email (Resend): new requests, answers and other updates. Without a key, notifications stay in the app only.
+    resend_api_key: str = field(default_factory=lambda: _env("RESEND_API_KEY"))
+    mail_from: str = field(default_factory=lambda: _env("MAIL_FROM", "RokSponsor <onboarding@resend.dev>"))
 
     # worker and agents
     worker_in_api: bool = field(default_factory=lambda: _bool("WORKER_IN_API"))  # one process does both (small deployments)

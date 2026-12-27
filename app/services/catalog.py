@@ -10,6 +10,7 @@ from datetime import date
 from .. import db, jobs
 from ..auth import Me
 from .common import fail, need
+from .requests import known_telegram, save_telegram
 
 # what an event looks like to a viewer: the row, its organizer as the viewer may see them
 EVENT = "to_jsonb(e) || jsonb_build_object('org', org_view(e.org_id, %(v)s))"
@@ -71,6 +72,10 @@ async def save_event(me: Me, ev: dict) -> dict:
            "proposal": db.J(ev.get("proposal")) if ev.get("proposal") else None, "fields": db.J(ev.get("fields") or {}),
            "extra": db.J(ev.get("extra") or []), "photos": db.J(ev.get("photos") or []), "listed": ev.get("listed") is not False}
     async with db.tx() as c:
+        raw_tg = ev.get("telegram") or await known_telegram(c, me.org_id)
+        if not raw_tg:
+            fail("Add your Telegram username before you save. Sponsors who open your event message you there.")
+        await save_telegram(c, me, raw_tg)
         if ev.get("id"):
             sets = ", ".join(f"{k} = %({k})s" for k in row)
             n = await db.run(f"update events set {sets} where id = %(id)s and org_id = %(org)s", {**row, "id": ev["id"], "org": me.org_id}, c)
@@ -119,6 +124,11 @@ async def save_listing(me: Me, listing: dict, publish: bool | None) -> dict:
     sets = ", ".join(f"{k} = excluded.{k}" for k in row)
     cols, vals = ", ".join(row), ", ".join(f"%({k})s" for k in row)
     async with db.tx() as c:
+        raw_tg = listing.get("telegram") or await known_telegram(c, me.org_id)
+        if publish and not raw_tg:
+            fail("Add your Telegram username before you publish. Organizers who open your listing message you there.")
+        if raw_tg:
+            await save_telegram(c, me, raw_tg)
         lid = await db.val(f"insert into listings (org_id, {cols}) values (%(org)s, {vals}) on conflict (org_id) do update set {sets} returning id",
                            {**row, "org": me.org_id}, c)
         if publish is not None:

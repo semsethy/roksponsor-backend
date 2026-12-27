@@ -36,9 +36,7 @@ envVarGroups:
         value: gemini-2.5-flash-lite
       - key: APP_URL
         sync: false
-      - key: TELEGRAM_BOT_TOKEN
+      - key: RESEND_API_KEY
         sync: false
-      - key: TELEGRAM_BOT_USERNAME
-        value: RokSponsorBot
-      - key: TELEGRAM_WEBHOOK_SECRET
-        generateValue: true
+      - key: MAIL_FROM
+        sync: false

@@ -205,10 +205,15 @@ create table if not exists notifications (
   text text not null,
   href text,
   read boolean not null default false,
-  telegram_sent boolean not null default false,
+  telegram_sent boolean not null default false,  -- unused since the Telegram bot was removed
+  email jsonb,                                     -- {subject, html, text}: sent by the worker to the whole org
+  emailed_at timestamptz,
   at timestamptz not null default now()
 );
+alter table notifications add column if not exists email jsonb;
+alter table notifications add column if not exists emailed_at timestamptz;
 create index if not exists notifications_org on notifications (org_id, at desc);
+create index if not exists notifications_outbox on notifications (id) where email is not null and emailed_at is null;
 
 -- ---------- credits (organizers) and plans (sponsors) ----------
 -- Keep in step with public/js/config.js PRICING.
@@ -258,12 +263,10 @@ $$ select org_id from profiles where id = auth.uid() $$;
 create or replace function my_role() returns user_role language sql stable security definer set search_path = public as
 $$ select role from profiles where id = auth.uid() $$;
 
--- I may see another org's Telegram, phone and email only once we're talking on a request (or it's my own org)
+-- Anyone signed in may see an org's Telegram username and email (they're on its listing or event). The phone stays
+-- private until the two orgs are talking on a request.
 create or replace function can_see_contact(p_org uuid) returns boolean language sql stable security definer set search_path = public as $$
-  select p_org = my_org() or exists (
-    select 1 from requests r
-    where r.status in ('talking', 'agreed', 'done')
-      and ((r.org_id = my_org() and r.sponsor_org_id = p_org) or (r.sponsor_org_id = my_org() and r.org_id = p_org)))
+  select auth.uid() is not null
 $$;
 
 create or replace function touch_updated_at() returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
@@ -407,13 +410,18 @@ create index if not exists activity_kind on activity (kind, at desc);
 create index if not exists activity_org on activity (org_id, at desc);
 
 -- ---------- read helper: an org as another org may see it ----------
--- Contact details (Telegram, phone, email) show only to the org itself or once the two are talking on a request.
+-- Contacts: the org itself sees all of them. Anyone signed in (p_viewer set) sees the Telegram username and email,
+-- so they can reach out from a listing or an event. The phone shows once the two orgs are talking on a request.
+-- Visitors who aren't signed in (p_viewer null) see none.
 create or replace function org_view(p_org uuid, p_viewer uuid) returns jsonb language sql stable as $$
   select to_jsonb(o) || jsonb_build_object('org_contacts',
-    case when p_org = p_viewer or exists (
-      select 1 from requests r where r.status in ('talking', 'agreed', 'done')
-        and ((r.org_id = p_viewer and r.sponsor_org_id = p_org) or (r.sponsor_org_id = p_viewer and r.org_id = p_org)))
-    then (select to_jsonb(c) - 'org_id' from org_contacts c where c.org_id = p_org) else null end)
+    case
+      when p_org = p_viewer then (select to_jsonb(c) - 'org_id' from org_contacts c where c.org_id = p_org)
+      when p_viewer is not null then (select jsonb_build_object('telegram', c.telegram, 'email', c.email,
+          'phone', case when exists (select 1 from requests r where r.status in ('talking', 'agreed', 'done')
+                      and ((r.org_id = p_viewer and r.sponsor_org_id = p_org) or (r.sponsor_org_id = p_viewer and r.org_id = p_org)))
+                    then c.phone end) from org_contacts c where c.org_id = p_org)
+      else null end)
   from orgs o where o.id = p_org
 $$;
 

@@ -1,6 +1,6 @@
 # RokSponsor backend
 
-FastAPI: business rules, AI (LangGraph + LangChain, Gemini or Claude), three AI agents, a job queue and the Telegram bot.
+FastAPI: business rules, AI (LangGraph + LangChain, Gemini or Claude), three AI agents, a job queue and email notifications.
 The frontend is a separate repo (`roksponsor-frontend`); its Vercel project forwards `/api/*` to this backend.
 
 ```
@@ -10,7 +10,7 @@ Browser ─► roksponsor-frontend (Vercel, static) ── /api/* ──► roks
                                                                 ├─ app/ai/gateway every model call: routing, typed output, logging
                                                                 ├─ app/agents     matching · inbox screening · follow-ups
                                                                 ├─ app/jobs.py    job queue in Postgres (+ app/worker.py)
-                                                                └─ app/services/telegram.py  the bot
+                                                                └─ app/services/mail.py      email (Resend)
                                                                         │
                                        Supabase: Postgres · Auth · Storage ◄┘   Gemini / Claude
 ```
@@ -51,24 +51,28 @@ Browser ─► roksponsor-frontend (Vercel, static) ── /api/* ──► roks
    | `APP_URL` | the frontend's address, once you have it, e.g. `https://roksponsor.vercel.app` |
    | `CRON_SECRET` | any long random string |
    | `DB_POOL_MAX` | `3` |
-   | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | when you set up the bot |
+   | `RESEND_API_KEY`, `MAIL_FROM` | to send emails (see Email below) |
 
 4. Deploy, then open `https://<backend>.vercel.app/health`. It should show `"ok": true` and `"database": true`. If `database` is false, check `DATABASE_URL` and redeploy.
 5. **Copy the backend address.** The frontend repo needs it in its `vercel.json`.
-6. After the frontend is live, set `APP_URL` to the frontend's address and redeploy. Links in Telegram messages point there.
+6. After the frontend is live, set `APP_URL` to the frontend's address and redeploy. Links in the emails point there.
 
-### 3. Telegram bot (optional)
-Create the bot with @BotFather and add its three variables above. Then point the bot at the backend:
+### 3. Email
+The owner of a listing or an event gets an email when someone sends them a request, invites them, says they're
+interested, agrees, declines or withdraws. Each email shows the sender's Telegram username and email, and a reply goes
+straight to the sender.
 
-```sh
-curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
-  -d url=https://<backend>.vercel.app/telegram/webhook \
-  -d secret_token=<TELEGRAM_WEBHOOK_SECRET> \
-  -d 'allowed_updates=["message","my_chat_member"]'
-```
+1. Make a free account at [resend.com](https://resend.com) and verify your domain (Domains → Add).
+2. Create an API key and set `RESEND_API_KEY` and `MAIL_FROM` (e.g. `RokSponsor <hello@roksponsor.com>`) in Vercel.
+3. Redeploy. Until then, notifications show in the app's bell only.
+
+### Telegram usernames
+There's no Telegram bot. People add their Telegram username when they save an event or publish a listing (it's
+required), and everyone signed in sees it on that event or listing with the owner's email, next to a "Message on
+Telegram" button.
 
 ### Background jobs on Vercel
-Vercel has no always-on worker. Queued jobs (matching, screening, follow-ups, Telegram messages) run:
+Vercel has no always-on worker. Queued jobs (matching, screening, follow-ups, emails) run:
 - every 30 seconds while someone has the app open (the frontend calls `POST /v1/jobs/tick`);
 - once a day from the cron in `vercel.json`.
 
@@ -110,14 +114,14 @@ Errors are always `{"error": "plain message"}`. The frontend calls these as `/ap
 
 | | |
 |---|---|
-| Session and org | `GET/PATCH /v1/me` · `POST /v1/onboarding` · `PATCH /v1/org` · `GET /v1/orgs/{id}` · `POST /v1/telegram/link` · `DELETE /v1/desk` |
+| Session and org | `GET/PATCH /v1/me` · `POST /v1/onboarding` · `PATCH /v1/org` · `GET /v1/orgs/{id}` |
 | Events and listings | `GET /v1/events/mine`, `/open`, `/{id}` · `POST /v1/events` · `GET /v1/listings`, `/mine`, `/{id}` · `PUT /v1/listings/mine` |
 | Requests | `GET /v1/requests`, `/{id}`, `/find` · `POST /v1/requests` · `POST /v1/requests/{id}/open · talk · agree · undo-agree · report · decline · withdraw` |
 | Drafts, invites | `GET/PUT/DELETE /v1/drafts/{event}/{listing}` · `GET /v1/drafts` · `GET/POST /v1/invites` |
 | Money | `GET /v1/wallet` · `POST /v1/wallet/buy` · `GET /v1/billing` · `POST /v1/billing/plan` · `GET/PUT /v1/budget` |
 | Agents | `GET /v1/suggestions` · `POST /v1/suggestions/{id}` · `GET /v1/approvals` · `POST /v1/approvals/{id}/approve · dismiss` |
 | AI | `POST /v1/proposals/process` · `/events/describe` · `/events/rewrite-description` · `/match/listings` · `/match/events` · `/requests/suggest-tiers` · `/requests/score` · `/requests/draft-note` · `/reports/draft` · `/requests/draft-decline` · `/listings/draft-from-policy` · `/listings/interpret-requirement` · `/listings/suggest-criteria` · `/ai/chat` |
-| Other | `GET /` · `GET /health` · `GET /config` · `GET /v1/demo-accounts` · `GET /v1/notifications` · `POST /v1/notifications/read` · `GET /v1/changes` · `POST /v1/jobs/tick` · `GET /cron/tick` · `POST /telegram/webhook` |
+| Other | `GET /` · `GET /health` · `GET /config` · `GET /v1/demo-accounts` · `GET /v1/notifications` · `POST /v1/notifications/read` · `GET /v1/changes` · `POST /v1/jobs/tick` · `GET /cron/tick` |
 
 ## Before launch
 - Payments are still simulated. Connect ABA PayWay, Bakong KHQR or Stripe; its webhook should call `money.add_credits`.

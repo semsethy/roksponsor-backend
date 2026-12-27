@@ -22,7 +22,6 @@ os.environ.setdefault("DATABASE_URL", PG_ADMIN.replace("/postgres?", f"/{TEST_DB
 os.environ.setdefault("DEV_AUTH", "true")
 os.environ.setdefault("FILES_DIR", "/tmp/roksponsor-test-files")
 os.environ.setdefault("GEMINI_API_KEY", "")
-os.environ.setdefault("TELEGRAM_BOT_TOKEN", "")
 
 from fastapi import HTTPException  # noqa: E402
 

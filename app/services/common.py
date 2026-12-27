@@ -25,10 +25,13 @@ async def setting(key: str, c: AsyncConnection | None = None):
     return await db.val("select value from settings where key = %s", (key,), c)
 
 
-async def notify(org_id: str, text: str, href: str | None, c: AsyncConnection | None = None) -> None:
-    """In-app notification. It's also the outbox for Telegram: the worker delivers unsent ones (deliver_notifications)."""
-    await db.run("insert into notifications (org_id, text, href) values (%s, %s, %s)", (org_id, text, href), c)
-    await jobs.enqueue("deliver_notifications", {}, dedupe_key="deliver_notifications", c=c)
+async def notify(org_id: str, text: str, href: str | None, c: AsyncConnection | None = None, email: dict | None = None) -> None:
+    """In-app notification. With `email` (services/mail.build) it's also the outbox: the worker emails everyone in the
+    organization (deliver_notifications)."""
+    await db.run("insert into notifications (org_id, text, href, email) values (%s, %s, %s, %s)",
+                 (org_id, text, href, db.J(email) if email else None), c)
+    if email:
+        await jobs.enqueue("deliver_notifications", {}, dedupe_key="deliver_notifications", c=c)
 
 
 async def activity(kind: str, *, org_id: str | None = None, user_id: str | None = None, ref_id: str | None = None,

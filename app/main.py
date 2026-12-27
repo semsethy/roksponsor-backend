@@ -1,4 +1,4 @@
-"""RokSponsor backend: FastAPI. The one place for business rules, AI, the Telegram bot and background work.
+"""RokSponsor backend: FastAPI. The one place for business rules, AI, email and background work.
 
     browser ──► Vercel (static frontend; /api/* is forwarded here) ──► FastAPI
                                                                        ├─ services/   business rules (requests, credits, plans…)
@@ -30,7 +30,7 @@ from .config import settings
 from .data import DbData, save_local
 from .graphs import listing, match, proposal, request as req
 from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody, PairBody, ReportBody, RequestBody, TextBody)
-from .services import accounts, catalog, money, requests, telegram
+from .services import accounts, catalog, money, requests
 from .services.common import fail
 
 STARTED = time.monotonic()
@@ -58,7 +58,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="RokSponsor backend", version="4.0.0", lifespan=lifespan,
-              description="Business rules, AI (LangGraph + LangChain), agents and the Telegram bot. AI drafts; code checks; people decide.")
+              description="Business rules, AI (LangGraph + LangChain), agents and email. AI drafts; code checks; people decide.")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
                    allow_headers=["Authorization", "Content-Type"], max_age=3600)
 
@@ -147,14 +147,14 @@ async def health():
                            "query_ms": round(second), "first_query_ms": round(first), "connection_reused": reused,
                            "backend_warm_for_s": round(time.monotonic() - STARTED)}}
     return {"ok": bool(ok), "database": bool(ok), **speed, **({"database_error": why, "database_target": target} if why else {}), "models": {"smart": settings.model_smart, "fast": settings.model_fast},
-            "gemini": bool(settings.gemini_api_key), "telegram": bool(settings.telegram_bot_token), "worker_in_api": settings.worker_in_api}
+            "gemini": bool(settings.gemini_api_key), "email": bool(settings.resend_api_key), "worker_in_api": settings.worker_in_api}
 
 
 @app.get("/config")
 async def config():
     """Public values the browser needs. Never a secret."""
     return {"supabaseUrl": settings.supabase_url, "supabaseAnonKey": settings.supabase_anon_key, "devAuth": settings.dev_auth,
-            "telegramBotUsername": settings.telegram_bot_username, "demoBanner": settings.demo_banner, "api": "/api"}
+            "demoBanner": settings.demo_banner, "api": "/api"}
 
 
 @app.get("/v1/demo-accounts")
@@ -165,17 +165,6 @@ async def demo_accounts():
 @app.post("/v1/auth/dev-sign-in")
 async def dev_sign_in(body: dict = Body(...)):
     return await accounts.dev_sign_in(body.get("email", ""), body.get("password", ""))
-
-
-@app.post("/telegram/webhook")
-async def telegram_webhook(request: Request):
-    if settings.telegram_webhook_secret and request.headers.get("x-telegram-bot-api-secret-token") != settings.telegram_webhook_secret:
-        raise HTTPException(401, "Bad secret")
-    try:
-        await telegram.webhook(await request.json())
-    except Exception as e:  # always answer 200, or Telegram keeps retrying the same update
-        log.warning("[bot] %s", e)
-    return {"ok": True}
 
 
 # ---------- background jobs without an always-on worker (Vercel) ----------
@@ -222,17 +211,6 @@ async def patch_org(body: dict = Body(...), me: Me = Depends(current_me)):
 @app.get("/v1/orgs/{org_id}")
 async def get_org(org_id: str, me: Me = Depends(current_me)):
     return await accounts.get_org(me, org_id)
-
-
-@app.post("/v1/telegram/link")
-async def telegram_link(body: dict = Body(default={}), me: Me = Depends(current_me)):
-    return await accounts.telegram_link(me, body.get("purpose", "person"))
-
-
-@app.delete("/v1/desk")
-async def cancel_desk(me: Me = Depends(current_me)):
-    await accounts.cancel_desk(me)
-    return {"ok": True}
 
 
 @app.get("/v1/notifications")

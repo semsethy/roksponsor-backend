@@ -2,7 +2,7 @@
 
     scan (worker, hourly) ──► for each quiet request:
         load ──► decide (code) ──► draft (AI, typed) ──► check (code) ──► pause for approval ──► END
-    approve (organizer, in the app) ──► send to the sponsor (in-app + Telegram) ──► record
+    approve (organizer, in the app) ──► send to the sponsor (in-app + email) ──► record
 
 * "Quiet": sent or opened, no change for FOLLOW_UP_AFTER_DAYS days, fewer than FOLLOW_UP_MAX nudges, and the event
   hasn't happened yet. One pending draft per request at most.
@@ -22,7 +22,7 @@ from ..config import settings
 from ..graphs.request import _j, event_block
 from ..jobs import enqueue, handler
 from ..schemas import TextDraft
-from ..services import telegram
+from ..services import mail
 from ..services.common import activity, fail, need, notify
 from .. import llm
 
@@ -169,12 +169,12 @@ async def approve(me: Me, approval_id: str, text: str | None) -> dict:
         await db.run("update requests set nudges = nudges + 1, last_nudge_at = now() where id = %s", (r["id"],), c)
         await db.run("""insert into request_status_history (request_id, from_status, to_status, by_side, by_user, source, note)
                         values (%s, %s, %s, 'organizer', %s, 'web', %s)""", (r["id"], r["status"], r["status"], me.user_id, "Follow-up sent: " + final[:300]), c)
-        await db.run("insert into notifications (org_id, text, href, telegram_sent) values (%s, %s, %s, true)",
-                     (r["sponsor_org_id"], f"Follow-up from {r['organizer']} about {r['event']}: {final[:200]}", f"#/inbox/{r['id']}"), c)
+        email = mail.build(f"Follow-up from {r['organizer']} about {r['event']}", [f"{r['organizer']} wrote about their request for {r['event']}:"],
+                           ("Open the request", mail.app_link(f"#/inbox/{r['id']}")), "", final[:1500])
+        email["replyTo"] = await db.val("select email from org_contacts where org_id = %s", (me.org_id,), c)
+        await notify(r["sponsor_org_id"], f"Follow-up from {r['organizer']} about {r['event']}: {final[:200]}", f"#/inbox/{r['id']}", c, email=email)
         await activity("follow_up_sent", org_id=me.org_id, user_id=me.user_id, ref_id=r["id"],
                        data={"edited": final != (a["draft"].get("text") or "").strip(), "status": r["status"]}, c=c)
-    await telegram.send_to_org(r["sponsor_org_id"], f"<b>Follow-up from {telegram.esc(r['organizer'])}</b> about {telegram.esc(r['event'])}:\n\n{telegram.esc(final)}",
-                               f"#/inbox/{r['id']}")
     return {"ok": True}
 
 

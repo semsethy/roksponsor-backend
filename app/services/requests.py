@@ -2,18 +2,19 @@
 
 Every status move goes through `transition()`. It decides who is acting (organizer, sponsor or the system), checks
 the move against TRANSITIONS, applies its side effects, records history and activity, and tells the other side.
-The web app, the Telegram bot, the worker and the AI agents all use it, so the rules are the same everywhere.
+The web app, the worker and the AI agents all use it, so the rules are the same everywhere. The other side is told
+in the app and by email (services/mail.py), with the Telegram username and email of whoever acted.
 """
 from __future__ import annotations
 
-import re
 import time
+from datetime import date
 
 from psycopg import AsyncConnection
 
 from .. import db, jobs
 from ..auth import Me
-from . import money
+from . import mail, money
 from .common import activity, fail, need, notify, setting
 
 # from → to → who may make the move. Mirrors TRANSITIONS in public/js/config.js.
@@ -37,6 +38,29 @@ FROM = "from requests r join events e on e.id = r.event_id join listings l on l.
 
 def now_ms() -> int:
     return int(time.time() * 1000)
+
+
+async def org_contact(org_id: str, c: AsyncConnection | None = None) -> dict:
+    """Name, person, Telegram and email of an org, for the emails the other side gets."""
+    r = await db.one("""select o.name, coalesce(o.contact_public->>'name', '') as person, k.telegram, k.email
+                        from orgs o left join org_contacts k on k.org_id = o.id where o.id = %s""", (org_id,), c)
+    return r or {"name": "", "person": "", "telegram": None, "email": None}
+
+
+async def save_telegram(c: AsyncConnection, me: Me, raw) -> str:
+    """Check a Telegram username and keep it on the profile and the org's contacts. Returns the clean username."""
+    tg = mail.clean_telegram(raw)
+    problem = mail.telegram_problem(tg)
+    if problem:
+        fail(problem)
+    await db.run("update profiles set telegram_username = %s where id = %s", (tg, me.user_id), c)
+    await db.run("insert into org_contacts (org_id, telegram) values (%s, %s) on conflict (org_id) do update set telegram = excluded.telegram",
+                 (me.org_id, tg), c)
+    return tg
+
+
+async def known_telegram(c: AsyncConnection, org_id: str) -> str | None:
+    return await db.val("select telegram from org_contacts where org_id = %s and coalesce(telegram, '') <> ''", (org_id,), c)
 
 
 # ---------- reading ----------
@@ -108,17 +132,28 @@ async def transition(c: AsyncConnection, request_id: str, to: str, *, side: str,
     msg = {
         "opened": f"{me_name} opened your request for {ev_name}.",
         "talking": (f"{me_name} undid “We've agreed” for {ev_name}. You're back to talking." if old == "agreed"
-                    else f"{me_name} messaged you on Telegram about {ev_name}."),
+                    else f"{me_name} is interested in your request for {ev_name}."),
         "agreed": f"{me_name} marked “We've agreed” for {ev_name}. Check the terms, or undo if that's wrong.",
         "done": f"{me_name} sent the report for {ev_name}. It's done.",
         "not_a_fit": f"{me_name} said your request for {ev_name} isn't a fit this time.",
         "withdrawn": f"{me_name} withdrew their request for {ev_name}.",
     }.get(to)
     if msg:
-        if side == "organizer":
-            await notify(r["sponsor_org_id"], msg, f"#/inbox/{request_id}", c)
-        else:
-            await notify(r["org_id"], msg, f"#/requests/{request_id}", c)
+        to_org, href = (r["sponsor_org_id"], f"#/inbox/{request_id}") if side == "organizer" else (r["org_id"], f"#/requests/{request_id}")
+        email = None
+        if to != "opened" and side in ("organizer", "sponsor"):   # "opened" stays in the app: it's not news worth an email
+            who = await org_contact(actor_org, c)
+            first = (who["person"] or who["name"]).split(" ")[0] or who["name"]
+            extra = {"talking": "Message them on Telegram or reply to this email to agree the details." if old != "agreed" else "",
+                     "agreed": "Open it to check the terms. Either of you can undo it.",
+                     "not_a_fit": "Their reason is on the request. We show you sponsors that fit better.",
+                     "withdrawn": "Nothing more to do. It's gone from your requests.",
+                     "done": "Open it to confirm the report."}.get(to, "")
+            note_txt = (patch.get("first_message") if to == "talking" and old != "agreed" else note if to == "not_a_fit" else None) or None
+            email = mail.build(msg, [msg, extra], ("Open the request", mail.app_link(href)),
+                               mail.contact_html(first, who["telegram"], who["email"]) if to in ("talking", "agreed") else "", note_txt)
+            email["replyTo"] = who["email"]
+        await notify(to_org, msg, href, c, email=email)
     return await db.one("select *, status::text as status from requests where id = %s", (request_id,), c)
 
 
@@ -163,9 +198,8 @@ async def send(me: Me, event_id: str, listing_id: str) -> dict:
             fail("A request has at most 3 tiers.")
         main = next((t for t in tiers if t.get("main")), tiers[0])
         tiers = [{**t, "main": t.get("id") == main.get("id")} for t in tiers]
-        tg = re.sub(r"^@", "", str(d.get("telegram") or "")).strip() or None
-        prof = await db.one("select telegram_linked, telegram_username from profiles where id = %s", (me.user_id,), c)
-        if not tg and not prof["telegram_linked"]:
+        raw_tg = d.get("telegram") or await known_telegram(c, me.org_id)
+        if not mail.clean_telegram(raw_tg):
             fail("Add your Telegram username so the sponsor can reach you.")
         cost = int(await setting("per_request_fc", c))
         bal = await db.val("select fc from wallets where org_id = %s for update", (me.org_id,), c) or 0
@@ -178,10 +212,8 @@ async def send(me: Me, event_id: str, listing_id: str) -> dict:
              db.J(d.get("answers") or {}), "KHR" if d.get("currency") == "KHR" else "USD", str(d.get("note") or "")[:3000],
              db.J(d.get("files") or []), cost, listing_id), c)
         phone = str(d.get("phone") or "").strip() or None
-        await db.run("insert into request_contacts (request_id, telegram, phone) values (%s, %s, %s)", (rid, tg or prof["telegram_username"], phone), c)
-        if tg:
-            await db.run("update profiles set telegram_username = %s where id = %s", (tg, me.user_id), c)
-            await db.run("insert into org_contacts (org_id, telegram) values (%s, %s) on conflict (org_id) do update set telegram = excluded.telegram", (me.org_id, tg), c)
+        tg = await save_telegram(c, me, raw_tg)
+        await db.run("insert into request_contacts (request_id, telegram, phone) values (%s, %s, %s)", (rid, tg, phone), c)
         if phone:
             await db.run("update profiles set phone = %s where id = %s", (phone, me.user_id), c)
         names = await db.one("select (select name from orgs where id = %s) as sponsor, (select name from events where id = %s) as event, (select name from orgs where id = %s) as me",
@@ -189,7 +221,20 @@ async def send(me: Me, event_id: str, listing_id: str) -> dict:
         await money.add_credits(c, me.org_id, -cost, f"Sent to {names['sponsor']}: {names['event']}", request_id=rid)
         await db.run("insert into request_status_history (request_id, from_status, to_status, by_side, by_user, source) values (%s, null, 'sent', 'organizer', %s, 'web')",
                      (rid, me.user_id), c)
-        await notify(sponsor, f"New request: {names['event']} from {names['me']}.", f"#/inbox/{rid}", c)
+        ev = await db.one("select name, start_date, end_date, venue, city, guests from events where id = %s", (event_id,), c)
+        who = await org_contact(me.org_id, c)
+        total_ask = sum(float(i.get("value") or 0) for i in main.get("items") or [])
+        when = date.fromisoformat(str(ev["start_date"])[:10]).strftime("%d %b %Y").lstrip("0") if ev.get("start_date") else "Date not fixed yet"
+        facts = " · ".join(x for x in [when, ev.get("venue") or ev.get("city"), f"{ev['guests']:,} guests" if ev.get("guests") else None,
+                                       f"Asks for about ${total_ask:,.0f}" if total_ask else None] if x)
+        first = (who["person"] or who["name"]).split(" ")[0] or who["name"]
+        email = mail.build(f"{names['me']} asks {names['sponsor']} to sponsor {names['event']}",
+                           [f"New request from {names['me']} for {names['event']}.", facts,
+                            "Open it to see the full ask, the proposal and how well it fits your rules."],
+                           ("Open the request", mail.app_link(f"#/inbox/{rid}")), mail.contact_html(first, tg, who["email"]),
+                           str(d.get("note") or "").strip()[:600] or None)
+        email["replyTo"] = who["email"]
+        await notify(sponsor, f"New request: {names['event']} from {names['me']}.", f"#/inbox/{rid}", c, email=email)
         await db.run("delete from request_drafts where org_id = %s and event_id = %s and listing_id = %s", (me.org_id, event_id, listing_id), c)
         await db.run("update suggestions set status = 'acted', updated_at = now() where event_id = %s and listing_id = %s", (event_id, listing_id), c)
         total = sum(float(i.get("value") or 0) for i in main.get("items") or [])
@@ -211,14 +256,16 @@ async def mark_opened(me: Me, request_id: str) -> dict:
 
 
 async def start_talk(me: Me, request_id: str, first_message: str) -> dict:
+    """"I'm interested": the request moves to talking, the organizer gets an email with the sponsor's Telegram and
+    email, and the sponsor gets a t.me link to message the organizer straight away."""
     need(me, "sponsor")
-    from . import telegram
-    org = await db.one("select name, desk_status, desk_chat_id, desk_group_name from orgs where id = %s", (me.org_id,))
-    desk = org["desk_status"] == "connected" and org["desk_chat_id"]
     first_message = str(first_message or "")[:2000]
-    await move(me, request_id, "talking", note="Bot opened a topic in the staff group" if desk else "Sponsor messaged on Telegram",
-               patch={"talk_mode": "desk" if desk else "link", "first_message": first_message})
-    return await telegram.open_talk(me, request_id, first_message, org)
+    await move(me, request_id, "talking", note="Sponsor is interested", patch={"talk_mode": "link", "first_message": first_message})
+    r = await db.one("""select coalesce(nullif(c.telegram, ''), k.telegram) as telegram from requests r
+                        left join request_contacts c on c.request_id = r.id left join org_contacts k on k.org_id = r.org_id
+                        where r.id = %s""", (request_id,))
+    username = mail.clean_telegram((r or {}).get("telegram"))
+    return {"mode": "link", "url": f"https://t.me/{username}" if username else None}
 
 
 async def agree(me: Me, request_id: str, tier_id: str | None) -> dict:
@@ -287,8 +334,13 @@ async def invite(me: Me, event_id: str) -> None:
             fail("Publish your listing first.")
         n = await db.run("insert into invites (event_id, sponsor_org_id) values (%s, %s) on conflict do nothing", (event_id, me.org_id), c)
         if n:
-            name = await db.val("select name from orgs where id = %s", (me.org_id,), c)
-            await notify(ev["org_id"], f"{name} invited you to send a request for {ev['name']}.", f"#/listing/{lid}?event={event_id}", c)
+            who = await org_contact(me.org_id, c)
+            text = f"{who['name']} invited you to send a request for {ev['name']}."
+            first = (who["person"] or who["name"]).split(" ")[0] or who["name"]
+            email = mail.build(f"{who['name']} wants to sponsor {ev['name']}", [text, "Open their listing to send them a request when you're ready."],
+                               ("See their listing", mail.app_link(f"#/listing/{lid}?event={event_id}")), mail.contact_html(first, who["telegram"], who["email"]))
+            email["replyTo"] = who["email"]
+            await notify(ev["org_id"], text, f"#/listing/{lid}?event={event_id}", c, email=email)
             await activity("invite_sent", org_id=me.org_id, user_id=me.user_id, ref_id=event_id, c=c)
 
 

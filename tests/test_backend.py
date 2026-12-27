@@ -28,7 +28,7 @@ def test_browser_has_no_table_access_and_config_has_no_secrets(api):
     assert api.sql("select has_table_privilege('authenticated', 'requests', 'select') as ok")[0]["ok"] is False
     assert api.sql("select has_table_privilege('anon', 'profiles', 'select') as ok")[0]["ok"] is False
     cfg = api.get("/config").json()
-    assert set(cfg) == {"supabaseUrl", "supabaseAnonKey", "devAuth", "telegramBotUsername", "demoBanner", "api"}
+    assert set(cfg) == {"supabaseUrl", "supabaseAnonKey", "devAuth", "demoBanner", "api"}
     assert api.get("/v1/me").status_code == 401
     assert api.post("/v1/auth/dev-sign-in", json={"email": SOKHA, "password": "nope"}).status_code == 401
     assert len(api.get("/v1/demo-accounts").json()) == 13
@@ -47,11 +47,15 @@ def test_session_and_roles(api):
     assert w["fc"] >= 40 and w["requestsLeft"] == w["fc"] // 10     # 40, plus any refund for old unopened requests
 
 
-def test_contacts_stay_private_until_talking(api):
+def test_signed_in_people_see_telegram_and_email_but_the_phone_waits(api):
     s = ids(api)
     g = api.sign_in(GRAB)
+    api.sql("update org_contacts set telegram = 'sokha_myn', phone = '+855 12 000 000' where org_id = (select id from orgs where name = 'Mekong Youth Network')")
     sent = [r for r in api.get("/v1/requests", headers=g).json() if r["status"] == "sent"][0]
-    assert sent["contact"] is None and sent["organizer"]["org_contacts"] is None
+    seen = sent["organizer"]["org_contacts"]
+    assert sent["contact"] is None and seen is not None and "telegram" in seen and "email" in seen
+    ev = api.get(f"/v1/events/{s['myh']}", headers=g).json()["org"]["org_contacts"]
+    assert ev["telegram"] == "sokha_myn" and ev["email"] and ev["phone"] is not None     # Grab and Sokha are talking on a request
     talking = api.get(f"/v1/requests/{s['r_grab_talk']}", headers=g).json()
     assert talking["contact"]["telegram"] and talking["organizer"]["org_contacts"] is not None
     assert api.get(f"/v1/requests/{s['r_aba']}", headers=g).json() is None            # not Grab's
@@ -161,29 +165,71 @@ def test_plan_and_budget(api):
     assert bud["total"] == 7000 and bud["left"] <= 7000
 
 
-def test_telegram_bot_links_a_person_and_a_desk(api):
-    from app.services import telegram
+def test_telegram_username_is_required_and_checked(api):
+    s = ids(api)
     h, g = api.sign_in(SOKHA), api.sign_in(GRAB)
-    tok = api.post("/v1/telegram/link", headers=h, json={"purpose": "person"}).json()["token"]
-    assert api.post("/telegram/webhook", json={"message": {"text": f"/start {tok}", "chat": {"id": 501, "type": "private"},
-                                                           "from": {"id": 501, "username": "sokha_tg"}}}).status_code == 200
-    me = api.get("/v1/me", headers=h).json()
-    assert me["profile"]["telegram_linked"] and me["profile"]["telegram_username"] == "sokha_tg"
-    again = api.post("/telegram/webhook", json={"message": {"text": f"/start {tok}", "chat": {"id": 502, "type": "private"}, "from": {"id": 502}}})
-    assert again.status_code == 200 and "expired" in telegram.sent_log[-1]["text"]
-    assert api.post("/v1/telegram/link", headers=h, json={"purpose": "desk"}).status_code == 403
-    dtok = api.post("/v1/telegram/link", headers=g, json={"purpose": "desk"}).json()["token"]
-    api.post("/telegram/webhook", json={"message": {"text": f"/start@RokSponsorBot {dtok}", "chat": {"id": -100, "type": "supergroup", "title": "Grab desk", "is_forum": True}, "from": {"id": 9}}})
-    org = api.get("/v1/me", headers=g).json()["org"]
-    assert org["desk_status"] == "connected" and org["desk_group_name"] == "Grab desk"
-    # notifications go out through the worker
-    telegram.sent_log.clear()
-    api.sql("update notifications set telegram_sent = true")
-    api.post("/v1/invites", headers=g, json={"eventId": ids(api)["myh"]})
-    api.drain()
-    assert any(m.get("chat_id") == 501 and "invited you" in m["text"] for m in telegram.sent_log)
-    api.post("/telegram/webhook", json={"my_chat_member": {"chat": {"id": -100}, "new_chat_member": {"status": "left"}}})
-    assert api.get("/v1/me", headers=g).json()["org"]["desk_status"] == "none"
+    org_s = api.sql("select org_id from profiles where email = %s", SOKHA)[0]["org_id"]
+    api.sql("update org_contacts set telegram = null where org_id = %s", org_s)
+    ev = api.get(f"/v1/events/{s['myh']}", headers=h).json()
+    body = {"id": ev["id"], "name": ev["name"], "start": ev.get("start_date"), "listed": True}
+    r = api.post("/v1/events", headers=h, json=body)
+    assert r.status_code == 400 and "Telegram" in r.json()["error"]
+    r = api.post("/v1/events", headers=h, json={**body, "telegram": "+855 12 345 678"})
+    assert r.status_code == 400 and "phone number" in r.json()["error"]
+    r = api.post("/v1/events", headers=h, json={**body, "telegram": "https://t.me/Sokha_MYN"})
+    assert r.status_code == 200, r.text
+    assert api.sql("select telegram from org_contacts where org_id = %s", org_s)[0]["telegram"] == "Sokha_MYN"
+    api.post("/v1/events", headers=h, json=body).raise_for_status()                       # saved once, it stays
+    # a sponsor can't publish without one either
+    org_g = api.sql("select org_id from profiles where email = %s", GRAB)[0]["org_id"]
+    api.sql("update org_contacts set telegram = null where org_id = %s", org_g)
+    mine = api.get("/v1/listings/mine", headers=g).json()
+    listing = {"title": mine["title"], "gives": mine["gives"], "criteria": mine["criteria"]}
+    r = api.put("/v1/listings/mine", headers=g, json={"listing": listing, "publish": True})
+    assert r.status_code == 400 and "Telegram" in r.json()["error"]
+    assert api.put("/v1/listings/mine", headers=g, json={"listing": {**listing, "telegram": "@grab_partners"}, "publish": True}).status_code == 200
+    assert api.get(f"/v1/listings/{mine['id']}", headers=h).json()["org"]["org_contacts"]["telegram"] == "grab_partners"
+
+
+def test_owners_are_emailed_about_requests_and_invites(api):
+    from app.services import mail
+    sent = []
+
+    async def fake_send(to, subject, html_body, text, reply_to=None):
+        sent.append({"to": to, "subject": subject, "html": html_body, "reply_to": reply_to})
+        return True
+    real, mail.send = mail.send, fake_send
+    try:
+        s = ids(api)
+        h, g = api.sign_in(SOKHA), api.sign_in(GRAB)
+        api.sql("update org_contacts set telegram = 'sokha_myn' where org_id = (select org_id from profiles where email = %s)", SOKHA)
+        api.sql("update notifications set emailed_at = now() where emailed_at is null")
+        api.sql("delete from requests where event_id = %s and listing_id = %s", s["boot"], s["l_lucky"])
+        draft = {"tiers": [{"id": "t1", "name": "Snacks", "main": True, "items": [{"label": "Water", "value": 300}], "returns": []}],
+                 "note": "Our students code all night.", "answers": {}}
+        api.put(f"/v1/drafts/{s['boot']}/{s['l_lucky']}", headers=h, json={"draft": draft}).raise_for_status()
+        r = api.post("/v1/requests", headers=h, json={"eventId": s["boot"], "listingId": s["l_lucky"]})
+        assert r.status_code == 200, r.text
+        api.post("/v1/invites", headers=g, json={"eventId": s["myh"]})
+        api.drain()
+        new = [m for m in sent if "asks Lucky Market" in m["subject"]]
+        assert new and "Our students code all night." in new[0]["html"] and "@sokha_myn" in new[0]["html"]
+        assert new[0]["reply_to"]
+        lucky_emails = api.sql("""select distinct lower(email) as e from profiles where org_id = (select org_id from listings where id = %s)""", s["l_lucky"])
+        assert set(new[0]["to"]) >= {x["e"] for x in lucky_emails}
+        assert any("wants to sponsor" in m["subject"] and SOKHA in m["to"] for m in sent)
+        # opening a request isn't worth an email, saying yes is
+        before = len(sent)
+        rid = r.json()["id"]
+        lucky = api.sign_in("lucky@demo.roksponsor.app")
+        api.post(f"/v1/requests/{rid}/open", headers=lucky)
+        out = api.post(f"/v1/requests/{rid}/talk", headers=lucky, json={"firstMessage": "We can bring water."}).json()
+        assert out["url"] == "https://t.me/sokha_myn"
+        api.drain()
+        news = sent[before:]
+        assert len(news) == 1 and "is interested" in news[0]["subject"] and "We can bring water." in news[0]["html"]
+    finally:
+        mail.send = real
 
 
 def test_proactive_matching_suggests_both_sides(api):
@@ -298,7 +344,8 @@ def test_vercel_finds_the_backend_entrypoint():
     assert "index.py" in cfg["functions"] and cfg["crons"][0]["path"] == "/cron/tick"
     import index
     app = index.app
-    assert {"/health", "/config", "/cron/tick", "/v1/jobs/tick", "/telegram/webhook"} <= {r.path for r in app.routes}
+    paths = {r.path for r in app.routes}
+    assert {"/health", "/config", "/cron/tick", "/v1/jobs/tick"} <= paths and "/telegram/webhook" not in paths
 
 
 def test_backend_answers_with_or_without_api_and_explains_404(api):

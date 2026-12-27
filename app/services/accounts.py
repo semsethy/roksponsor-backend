@@ -1,12 +1,10 @@
-"""People and organizations: the session, profile, company page, demo accounts, Telegram links, notifications."""
+"""People and organizations: the session, profile, company page, demo accounts and notifications."""
 from __future__ import annotations
-
-import re
-import secrets
 
 from .. import db
 from ..auth import Me, dev_token
 from ..config import settings
+from . import mail
 from .common import activity, fail, need, notify, setting
 
 DEMO_PASSWORD = "demo1234"   # shared, published password of the seeded demo accounts (public/js/config.js DEMO)
@@ -30,7 +28,10 @@ async def update_profile(me: Me, body: dict) -> dict:
     if body.get("name") is not None and str(body["name"]).strip():
         patch["name"] = str(body["name"]).strip()[:120]
     if body.get("telegramUsername") is not None:
-        patch["telegram_username"] = re.sub(r"^@", "", str(body["telegramUsername"])).strip()[:64] or None
+        tg = mail.clean_telegram(body["telegramUsername"])
+        if tg and mail.telegram_problem(tg):
+            fail(mail.telegram_problem(tg))
+        patch["telegram_username"] = tg or None
     if body.get("phone") is not None:
         patch["phone"] = str(body["phone"]).strip()[:40] or None
     async with db.tx() as c:
@@ -122,25 +123,6 @@ async def dev_sign_in(email: str, password: str) -> dict:
     return {"access_token": dev_token(p["id"], p["email"]), "user": {"id": p["id"], "email": p["email"]}}
 
 
-# ---------- Telegram ----------
-async def telegram_link(me: Me, purpose: str) -> dict:
-    purpose = "desk" if purpose == "desk" else "person"
-    if purpose == "desk":
-        need(me, "sponsor")
-    token = secrets.token_urlsafe(24)   # Telegram allows A–Z a–z 0–9 _ - up to 64 characters
-    async with db.tx() as c:
-        await db.run("insert into telegram_link_tokens (token, user_id, org_id, purpose) values (%s, %s, %s, %s)", (token, me.user_id, me.org_id, purpose), c)
-        if purpose == "desk":
-            await db.run("update orgs set desk_status = 'waiting' where id = %s and desk_status <> 'connected'", (me.org_id,), c)
-    kind = "startgroup" if purpose == "desk" else "start"
-    return {"token": token, "url": f"https://t.me/{settings.telegram_bot_username}?{kind}={token}"}
-
-
-async def cancel_desk(me: Me) -> None:
-    need(me, "sponsor")
-    await db.run("update orgs set desk_status = 'none', desk_chat_id = null, desk_group_name = null, desk_connected_at = null where id = %s", (me.org_id,))
-
-
 # ---------- notifications and change polling ----------
 async def notifications(me: Me) -> list[dict]:
     return await db.all("select id, org_id, text, href, read, at from notifications where org_id = %s order by at desc, id desc limit 20", (me.org_id,))
@@ -158,11 +140,10 @@ async def changes(me: Me) -> dict:
                   (select count(*) from notifications where org_id = %(o)s and not read) as unread,
                   (select max(updated_at) from suggestions where org_id = %(o)s) as suggestions,
                   (select count(*) from approvals where org_id = %(o)s and status = 'pending') as approvals,
-                  (select desk_status || coalesce(desk_group_name, '') from orgs where id = %(o)s) as desk,
-                  (select telegram_linked::text || coalesce(telegram_username, '') from profiles where id = %(u)s) as tg""",
+                  (select coalesce(telegram_username, '') from profiles where id = %(u)s) as tg""",
         {"o": me.org_id, "u": me.user_id})
     return {"stamp": "|".join(str(v) for v in r.values())}
 
 
-__all__ = ["session", "update_profile", "update_org", "get_org", "demo_accounts", "dev_sign_in", "telegram_link", "cancel_desk",
+__all__ = ["session", "update_profile", "update_org", "get_org", "demo_accounts", "dev_sign_in",
            "notifications", "mark_read", "changes", "notify"]

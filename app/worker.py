@@ -2,7 +2,7 @@
 API), or set WORKER_IN_API=true to run it inside the API process on small deployments.
 
 Schedule (each one just queues a job, so several workers never double up):
-    every 30 s   deliver_notifications   in-app notifications → Telegram
+    every 30 s   deliver_notifications   emails for new requests and answers (services/mail.py)
     every hour   refunds                 credits back for requests not opened in time
     every hour   follow_up_scan          quiet requests → follow-up drafts for the organizer's OK
     every 6 h    rematch                 re-run matching for listings (new events appear, old ones close)
@@ -17,7 +17,7 @@ import time
 from . import db, jobs
 from .agents import followup, matching, screening  # noqa: F401  (registers their job handlers)
 from .jobs import handler
-from .services import money, telegram
+from .services import mail, money
 
 log = logging.getLogger("roksponsor.worker")
 
@@ -26,7 +26,7 @@ SCHEDULE = [("deliver_notifications", 30), ("refunds", 3600), ("follow_up_scan",
 
 @handler("deliver_notifications")
 async def deliver(payload: dict):
-    return await telegram.deliver_notifications()
+    return await mail.deliver_notifications()
 
 
 @handler("refunds")
