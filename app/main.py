@@ -255,8 +255,12 @@ async def open_events(me: Me | None = Depends(optional_me)):
 
 
 @app.get("/v1/events/{event_id}")
-async def get_event(event_id: str, me: Me = Depends(current_me)):
-    return await catalog.get_event(me, event_id)
+async def get_event(event_id: str, me: Me | None = Depends(optional_me)):
+    """Public for open events: someone not signed in gets the first parts only (catalog.visitor_event)."""
+    ev = await catalog.get_event(me, event_id)
+    if ev is None and me is None:
+        raise HTTPException(404, "That event wasn't found.")
+    return ev
 
 
 @app.post("/v1/events")
@@ -281,8 +285,12 @@ async def save_listing(body: dict = Body(...), me: Me = Depends(current_me)):
 
 
 @app.get("/v1/listings/{listing_id}")
-async def get_listing(listing_id: str, me: Me = Depends(current_me)):
-    return await catalog.get_listing(me, listing_id)
+async def get_listing(listing_id: str, me: Me | None = Depends(optional_me)):
+    """Public for published listings: someone not signed in gets the first parts only (catalog.visitor_listing)."""
+    l = await catalog.get_listing(me, listing_id)
+    if l is None and me is None:
+        raise HTTPException(404, "That listing wasn't found.")
+    return l
 
 
 # ---------- requests ----------

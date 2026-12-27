@@ -29,15 +29,55 @@ async def my_events(me: Me) -> list[dict]:
             from events e where e.org_id = %(v)s order by e.past, e.start_date nulls last""", {"v": me.org_id})]
 
 
-async def get_event(me: Me, event_id: str) -> dict | None:
-    r = await db.one(f"select {EVENT} as row from events e where e.id = %(id)s and {EVENT_SEEN}", {"id": event_id, "v": me.org_id})
-    return r["row"] if r else None
+async def get_event(me: Me | None, event_id: str) -> dict | None:
+    """Someone not signed in sees an open event with its closed parts left out (see visitor_event)."""
+    r = await db.one(f"select {EVENT} as row from events e where e.id = %(id)s and {EVENT_SEEN}", {"id": event_id, "v": me.org_id if me else None})
+    if not r:
+        return None
+    return r["row"] if me else visitor_event(r["row"])
+
+
+# ---------- what someone who isn't signed in sees ("Look around first") ----------
+# The first 2 of what a sponsor gives and wants back (or an event needs) are open; the rest, every rule and question,
+# past events and the proposal open with a free account. `locked` says how many of each there are, for the closed parts.
+VISITOR_DROP = ("proposal", "fields", "extra", "photos", "criteria", "tiers")
+
+
+def _wants_first(wants: list) -> list:
+    return sorted(wants or [], key=lambda w: 0 if w.get("starred") else 1)
+
+
+def visitor_listing(row: dict) -> dict:
+    reqs = row.get("requirements") or []
+    rules = [q for q in reqs if q.get("type") == "rule" and (q.get("rule") or {}).get("kind") != "wantsMost"]
+    asks = [q for q in reqs if q.get("type") != "rule"]
+    past = row.get("past") or []
+    out = {k: v for k, v in row.items() if k not in VISITOR_DROP}
+    gives = row.get("gives") or []
+    total = sum(float(g.get("max") or g.get("value") or 0) for g in gives)
+    cap = next(((q.get("rule") or {}).get("value") for q in rules if (q.get("rule") or {}).get("kind") == "maxTotal"), None)
+    shown = [q for q in rules if (q.get("rule") or {}).get("kind") in ("city", "minGuests")]   # where and how big: on the open page
+    out.update(gives=gives[:2], wants=_wants_first(row.get("wants"))[:2],
+               requirements=(shown or rules[:1]) + asks[:1], past=[{"name": p.get("name") or p.get("title"), "img": p.get("img")} for p in past[:1]],
+               locked={"gives": len(gives), "wants": len(row.get("wants") or []), "rules": len(rules),
+                       "asks": len(asks), "past": len(past), "worth": round(min(total, float(cap)) if cap else total),
+                       "cash": round(sum(float(g.get("max") or 0) for g in gives if g.get("category") == "cash"))})
+    return out
+
+
+def visitor_event(row: dict) -> dict:
+    needs = [n for n in (row.get("needs") or []) if n.get("on") is not False]
+    offers = row.get("offers") or []
+    out = {k: v for k, v in row.items() if k not in VISITOR_DROP}
+    out.update(needs=needs[:2], offers=offers[:1], locked={"needs": len(needs), "offers": len(offers)})
+    return out
 
 
 async def open_events(me: Me | None) -> list[dict]:
     rows = await db.all(f"""select {EVENT} as row from events e
                             where e.listed and not e.past and (e.start_date is null or e.start_date >= current_date)""", {"v": me.org_id if me else None})
-    return [r["row"] for r in rows]
+    # not signed in: the cards and fit counts still work; the proposal, answers and photos stay closed
+    return [r["row"] if me else {k: v for k, v in r["row"].items() if k not in VISITOR_DROP} for r in rows]
 
 
 def _int(v):
@@ -93,12 +133,20 @@ async def save_event(me: Me, ev: dict) -> dict:
 
 # ---------- listings ----------
 async def published_listings(me: Me | None) -> list[dict]:
-    return [r["row"] for r in await db.all(f"select {LISTING} as row from listings l where l.published", {"v": me.org_id if me else None})]
+    rows = await db.all(f"select {LISTING} as row from listings l where l.published", {"v": me.org_id if me else None})
+    # not signed in: the rules stay (the home page counts who fits), the questions, scoring, tiers and past events don't
+    if me:
+        return [r["row"] for r in rows]
+    return [{**{k: v for k, v in r["row"].items() if k not in VISITOR_DROP}, "past": [],
+             "requirements": [q for q in (r["row"].get("requirements") or []) if q.get("type") == "rule"]} for r in rows]
 
 
-async def get_listing(me: Me, listing_id: str) -> dict | None:
-    r = await db.one(f"select {LISTING} as row from listings l where l.id = %(id)s and {LISTING_SEEN}", {"id": listing_id, "v": me.org_id})
-    return r["row"] if r else None
+async def get_listing(me: Me | None, listing_id: str) -> dict | None:
+    """Someone not signed in sees a published listing with its closed parts left out (see visitor_listing)."""
+    r = await db.one(f"select {LISTING} as row from listings l where l.id = %(id)s and {LISTING_SEEN}", {"id": listing_id, "v": me.org_id if me else None})
+    if not r:
+        return None
+    return r["row"] if me else visitor_listing(r["row"])
 
 
 async def my_listing(me: Me) -> dict | None:

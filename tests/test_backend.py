@@ -62,6 +62,27 @@ def test_signed_in_people_see_telegram_and_email_but_the_phone_waits(api):
     assert api.get(f"/v1/requests/{s['r_aba']}", headers=api.sign_in(DARA)).json() is None
 
 
+def test_visitors_look_around_first(api):
+    """Not signed in: lists and one sponsor or event are open, with the closed parts left out and counted."""
+    s = ids(api)
+    lst = api.get("/v1/listings").json()
+    assert lst and all(l["past"] == [] and "tiers" not in l and all(q["type"] == "rule" for q in l["requirements"]) for l in lst)
+    grab = api.get(f"/v1/listings/{s['l_grab']}").json()
+    assert grab["org"]["org_contacts"] is None and len(grab["gives"]) == 2 and len(grab["wants"]) == 2
+    assert all(w.get("starred") for w in grab["wants"])                    # what they want most comes first
+    assert grab["locked"]["gives"] == 3 and grab["locked"]["wants"] == 6 and grab["locked"]["rules"] >= 4 and grab["locked"]["past"] == 2
+    assert len(grab["requirements"]) <= 3 and grab["locked"]["worth"] == 2500 and grab["locked"]["cash"] == 1000 and len(grab["past"]) == 1 and grab["past"][0]["img"]
+    ev = api.get(f"/v1/events/{s['startup']}").json()
+    assert ev["org"]["org_contacts"] is None and len(ev["needs"]) <= 2 and "proposal" not in ev and ev["locked"]["needs"] >= len(ev["needs"])
+    assert all("proposal" not in e for e in api.get("/v1/events/open").json())
+    assert api.get("/v1/events/00000000-0000-0000-0000-000000000000").status_code == 404
+    hidden = api.sql("select id from events where not listed limit 1")
+    if hidden:
+        assert api.get(f"/v1/events/{hidden[0]['id']}").status_code == 404   # a hidden event stays hidden
+    full = api.get(f"/v1/listings/{s['l_grab']}", headers=api.sign_in(SOKHA)).json()
+    assert len(full["gives"]) == 3 and "locked" not in full and full["org"]["org_contacts"] is not None
+
+
 def test_send_request_spends_credits_and_queues_screening(api):
     s = ids(api)
     h = api.sign_in(SOKHA)
