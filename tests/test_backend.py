@@ -394,3 +394,66 @@ def test_google_sign_in_finishes_set_up(api):
     assert api.get("/v1/wallet", headers=h).json()["fc"] == 30
     assert "needsOnboarding" not in api.get("/v1/me", headers=h).json()
     assert api.post("/v1/onboarding", headers=h, json={"role": "sponsor", "orgName": "Again"}).status_code == 409
+
+
+def test_offers_both_say_yes_telegram_stop_confirm(api):
+    """The design's offer loop: change the lines (a yes from whoever sent it), the other side's yes agrees it; Telegram
+    write-in; stop politely; the report, then the sponsor confirms it. Every step tells the other side."""
+    s = ids(api)
+    h, g = api.sign_in(SOKHA), api.sign_in(GRAB)
+    api.sql("update wallets set fc = 60 where org_id = (select org_id from profiles where email = %s)", SOKHA)
+    api.sql("delete from requests where listing_id = %s", s["l_grab"])
+    api.put(f"/v1/drafts/{s['boot']}/{s['l_grab']}", headers=h, json={"draft": {
+        "tiers": [{"id": "a", "name": "Ask", "main": True, "items": [{"label": "Ride codes", "value": 600}], "returns": [{"label": "Logo", "value": 0}]}], "telegram": "@sokha_myn"}})
+    rid = api.post("/v1/requests", headers=h, json={"eventId": s["boot"], "listingId": s["l_grab"]}).json()["id"]
+    assert api.post(f"/v1/requests/{rid}/offer", headers=g, json={"items": []}).status_code == 400     # not talking yet
+    api.post(f"/v1/requests/{rid}/talk", headers=g, json={"firstMessage": "Interested"})
+    assert api.post(f"/v1/requests/{rid}/offer", headers=g, json={"items": []}).status_code == 400     # keep one line
+    r = api.post(f"/v1/requests/{rid}/offer", headers=g, json={"items": [{"label": "Ride codes", "value": 450}], "words": "We can do 300 codes."}).json()
+    assert r["status"] == "talking" and r["offer"]["by"] == "sponsor" and r["offer"]["total"] == 450 and r["offer"]["before"]["total"] == 600
+    assert r["offer"]["yes"]["sponsor"] and not r["offer"]["yes"]["organizer"]
+    assert any("changed the offer" in n["text"] for n in api.get("/v1/notifications", headers=h).json())
+    r = api.post(f"/v1/requests/{rid}/telegram", headers=h, json={"items": [{"label": "Ride codes", "value": 500}], "words": "As agreed on Telegram"}).json()
+    assert r["offer"]["source"] == "telegram" and r["offer"]["v"] == 2 and not r["offer"]["yes"]["sponsor"]
+    assert r["history"][-1]["source"] == "telegram"
+    r = api.post(f"/v1/requests/{rid}/yes", headers=g).json()
+    assert r["status"] == "agreed" and r["items"][0]["value"] == 500
+    assert any(n["text"].startswith("You both said yes") for n in api.get("/v1/notifications", headers=g).json())
+    assert api.post(f"/v1/requests/{rid}/confirm-report", headers=g).status_code == 400              # no report yet
+    api.post(f"/v1/requests/{rid}/report", headers=h, json={"report": {"summary": "500 came.", "guests": 500}})
+    assert api.post(f"/v1/requests/{rid}/confirm-report", headers=h).status_code == 400              # only the sponsor
+    r = api.post(f"/v1/requests/{rid}/confirm-report", headers=g).json()
+    assert r["report"]["confirmedAt"] and r["history"][-1]["note"] == "Confirmed the report"
+    # stop politely while talking: the organizer's stop is a withdrawal
+    api.sql("delete from requests where id = %s", rid)
+    api.put(f"/v1/drafts/{s['boot']}/{s['l_grab']}", headers=h, json={"draft": {"tiers": [{"id": "a", "main": True, "items": [{"label": "x", "value": 1}]}], "telegram": "@sokha_myn"}})
+    rid = api.post("/v1/requests", headers=h, json={"eventId": s["boot"], "listingId": s["l_grab"]}).json()["id"]
+    api.post(f"/v1/requests/{rid}/talk", headers=g, json={})
+    r = api.post(f"/v1/requests/{rid}/stop", headers=h, json={"words": "We found another sponsor, thank you."}).json()
+    assert r["status"] == "withdrawn" and r["history"][-1]["note"] == "We found another sponsor, thank you."
+
+
+def test_withdraw_unopened_refunds_and_worker_reminds_then_returns(api):
+    s = ids(api)
+    h = api.sign_in(SOKHA)
+    api.sql("update wallets set fc = 60 where org_id = (select org_id from profiles where email = %s)", SOKHA)
+    api.sql("delete from requests where listing_id = %s", s["l_grab"])
+    api.put(f"/v1/drafts/{s['boot']}/{s['l_grab']}", headers=h, json={"draft": {"tiers": [{"id": "a", "main": True, "items": [{"label": "x", "value": 1}]}], "telegram": "@sokha_myn"}})
+    rid = api.post("/v1/requests", headers=h, json={"eventId": s["boot"], "listingId": s["l_grab"]}).json()["id"]
+    fc = api.get("/v1/wallet", headers=h).json()["fc"]
+    r = api.post(f"/v1/requests/{rid}/withdraw", headers=h).json()
+    assert r["status"] == "withdrawn" and r["refunded"] and api.get("/v1/wallet", headers=h).json()["fc"] == fc + r["paid_fc"]
+    from app import worker
+    api.run_job = lambda kind: api.portal.call(getattr(worker, kind), {})
+    # the worker: a reminder after 5 days, the request back after 14
+    api.put(f"/v1/drafts/{s['boot']}/{s['l_grab']}", headers=h, json={"draft": {"tiers": [{"id": "a", "main": True, "items": [{"label": "x", "value": 1}]}], "telegram": "@sokha_myn"}})
+    api.sql("delete from requests where listing_id = %s", s["l_grab"])
+    rid = api.post("/v1/requests", headers=h, json={"eventId": s["boot"], "listingId": s["l_grab"]}).json()["id"]
+    api.sql("update requests set created_at = now() - interval '6 days' where id = %s", rid)
+    out = api.run_job("refunds")
+    assert out["reminded"] >= 1 and out["returned"] == 0
+    assert api.run_job("refunds")["reminded"] == 0                                                  # only once
+    api.sql("update requests set created_at = now() - interval '15 days' where id = %s", rid)
+    out = api.run_job("refunds")
+    assert out["returned"] >= 1
+    assert any("you have it back" in n["text"] for n in api.get("/v1/notifications", headers=h).json())

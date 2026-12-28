@@ -45,6 +45,7 @@ class Settings:
     # web
     allowed_origins: list[str] = field(default_factory=lambda: _list(_env("ALLOWED_ORIGINS", "http://localhost:5173")))
     app_url: str = field(default_factory=lambda: _env("APP_URL", "http://localhost:5173").rstrip("/"))
+    remind_after_days: int = field(default_factory=lambda: int(_env("REMIND_AFTER_DAYS", "5")))
     demo_banner: bool = field(default_factory=lambda: _bool("DEMO_BANNER"))
     max_file_mb: int = field(default_factory=lambda: int(_env("MAX_FILE_MB", "20")))
     max_pages: int = field(default_factory=lambda: int(_env("MAX_PAGES", "40")))

@@ -291,8 +291,18 @@ async def decline(me: Me, request_id: str, text: str) -> dict:
 
 
 async def withdraw(me: Me, request_id: str) -> dict:
+    """Not opened yet: you get it back (credits refunded). Opened: it stays used."""
     need(me, "organizer")
-    return await move(me, request_id, "withdrawn")
+    async with db.tx() as c:
+        r = await db.one("select org_id, sponsor_org_id, status::text as status, paid_fc, refunded from requests where id = %s for update", (request_id,), c)
+        if not r:
+            fail("Request not found", 404)
+        side = side_of(me, r)
+        if r["status"] == "sent" and r["paid_fc"] and not r["refunded"]:
+            await money.add_credits(c, r["org_id"], r["paid_fc"], "Refund: withdrawn before it was opened", request_id=request_id)
+            await db.run("update requests set refunded = true where id = %s", (request_id,), c)
+        await transition(c, request_id, "withdrawn", side=side, user_id=me.user_id)
+    return await get_request(me, request_id)
 
 
 # ---------- drafts ----------

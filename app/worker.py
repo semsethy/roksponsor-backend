@@ -3,7 +3,7 @@ API), or set WORKER_IN_API=true to run it inside the API process on small deploy
 
 Schedule (each one just queues a job, so several workers never double up):
     every 30 s   deliver_notifications   emails for new requests and answers (services/mail.py)
-    every hour   refunds                 credits back for requests not opened in time
+    every hour   refunds                 one reminder after 5 days, then the request back (and credits) after 14
     every hour   follow_up_scan          quiet requests → follow-up drafts for the organizer's OK
     every 6 h    rematch                 re-run matching for listings (new events appear, old ones close)
 """
@@ -31,8 +31,14 @@ async def deliver(payload: dict):
 
 @handler("refunds")
 async def refunds(payload: dict):
+    """Requests not opened: one reminder to the sponsor after 5 days, then back to the organizer (and refunded) after 14."""
+    from .services import offers
+    from .services.common import setting
     async with db.tx() as c:
-        return {"refunded": await money.refund_unopened(c)}
+        reminded = await offers.remind_unopened(c)
+        refunded = await money.refund_unopened(c)
+        returned = await offers.return_unopened(c, int(await setting("refund_days", c)))
+        return {"reminded": reminded, "refunded": refunded, "returned": returned}
 
 
 @handler("rematch")

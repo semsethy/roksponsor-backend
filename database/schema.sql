@@ -160,6 +160,10 @@ create table if not exists requests (
   updated_at timestamptz not null default now()
 );
 create index if not exists requests_org on requests (org_id, updated_at desc);
+-- offers going back and forth (services/offers.py), the one reminder and the return after 14 days
+alter table requests add column if not exists offer jsonb;
+alter table requests add column if not exists reminded_at timestamptz;
+alter table requests add column if not exists returned_at timestamptz;
 create index if not exists requests_sponsor on requests (sponsor_org_id, status, updated_at desc);
 create unique index if not exists requests_one_open on requests (event_id, listing_id) where status <> 'withdrawn';
 

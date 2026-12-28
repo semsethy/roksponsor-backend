@@ -30,7 +30,7 @@ from .config import settings
 from .data import DbData, save_local
 from .graphs import listing, match, proposal, request as req
 from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody, PairBody, ReportBody, RequestBody, TextBody)
-from .services import accounts, catalog, money, requests
+from .services import accounts, catalog, money, offers, requests
 from .services.common import fail
 
 STARTED = time.monotonic()
@@ -320,8 +320,18 @@ async def request_action(request_id: str, action: str, body: dict = Body(default
         return await requests.mark_opened(me, request_id)
     if action == "talk":
         return await requests.start_talk(me, request_id, body.get("firstMessage", ""))
-    if action == "agree":
+    if action == "agree":                       # one side marks it agreed, picking a tier (kept for older clients)
         return await requests.agree(me, request_id, body.get("tierId"))
+    if action == "yes":                         # the design's loop: agreed when both said yes to the same offer
+        return await offers.say_yes(me, request_id)
+    if action == "offer":
+        return await offers.send_offer(me, request_id, body)
+    if action == "telegram":
+        return await offers.send_offer(me, request_id, body, source="telegram")
+    if action == "stop":
+        return await offers.stop(me, request_id, body.get("words", ""))
+    if action == "confirm-report":
+        return await offers.confirm_report(me, request_id)
     if action == "undo-agree":
         return await requests.undo_agree(me, request_id)
     if action == "report":
