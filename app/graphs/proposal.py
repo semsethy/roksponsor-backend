@@ -62,11 +62,46 @@ async def read(s: State) -> State:
         f"City must be one of: {', '.join(rules.CITIES)}.\n"
         f"Main audience must be one of: {', '.join(rules.AUDIENCES)}.\n"
         f"Age group must be one of: {', '.join(rules.AGES)} (only if ages are stated).\n"
-        f"Dates as YYYY-MM-DD. Today is {date.today().isoformat()}; if a year is missing, use the next time that date comes."
+        f"Dates as YYYY-MM-DD. Today is {date.today().isoformat()}; if a year is missing, use the next time that date comes.\n"
+        "Most important: find the sponsorship packages (also called tiers, levels or categories), with each one's price and everything the "
+        "sponsor gets in it. They are often in a table. Copy names and prices exactly; leave a price empty if none is stated."
     )
     if s["source"] == "description":
         task += "\nThe material is the organizer's own words, not a file: set is_event_proposal true if it describes an event."
     return {"extraction": await llm.ask(EventExtraction, task, documents.as_document(s["pages"]))}
+
+
+def _packages(x: EventExtraction, pages: list[dict], all_text: str, page_of) -> list[dict]:
+    """Only packages the document really names; a price only if that number is in the document."""
+    out, seen = [], set()
+    for p in x.packages:
+        name = p.name.strip().rstrip(":.")[:60]
+        page = rules.locate_quote(p.quote, pages, p.page) if p.quote else None
+        if page is None or not rules.quote_found(name, pages[page - 1]["text"]):
+            page = rules.locate_quote(name, pages, p.page)
+        if not name or page is None or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        price = p.price if p.price and not (rules.numbers_in(f"{p.price:.2f}") - rules.numbers_in(all_text)) else None
+        benefits = [b for b in p.benefits if b.strip() and not rules.invents_numbers(b, [all_text])]
+        n = page_of(page)
+        out.append({"id": f"p{len(out) + 1}", "name": name, "price": price, "benefits": benefits, "ai": True, "source": {"page": n} if n else None})
+    return rules.clean_packages(out)
+
+
+def _ideas(x: EventExtraction, pages: list[dict], page_of, have: list[str]) -> list[dict]:
+    """Other useful facts to offer as "add something else": each must be backed by words in the file, and be new."""
+    out, seen = [], {h.strip().lower() for h in have if h}
+    for i in x.ideas:
+        title, value = i.title.strip().rstrip(":.")[:60], i.value.strip()[:160]
+        page = rules.locate_quote(i.quote, pages, i.page) if i.quote else None
+        if i.section not in ("event", "who", "need", "give") or not title or title.lower() in seen or page is None:
+            continue
+        if rules.invents_numbers(f"{title} {value}", [i.quote, pages[page - 1]["text"]]):
+            continue
+        seen.add(title.lower())
+        out.append({"id": f"idea{len(out) + 1}", "section": i.section, "title": title, "value": value, "page": page_of(page), "quote": i.quote.strip()[:200]})
+    return out[:8]
 
 
 def _field(key: str, value: Any, page: int | None, quote: str, ok: bool) -> dict:
@@ -80,6 +115,9 @@ async def verify(s: State) -> State:
     pages = s["pages"]
     all_text = "\n".join(p["text"] for p in pages)
     from_file = s["source"] == "proposal"
+    # Word and text files have no pages of their own (documents.py cuts them into parts), so no page number is shown
+    paged = from_file and documents.kind_of(s["file_path"]) in ("pdf", "pptx")
+    page_of = lambda n: n if paged else None  # noqa: E731
     hits = sum(1 for w in PROPOSAL_WORDS if w in all_text.lower())
     if not x.is_event_proposal and hits < 4:
         what = (x.document_kind or "").strip().rstrip(".")
@@ -147,8 +185,15 @@ async def verify(s: State) -> State:
         if f["name"]["status"] == "missing" and f["type"]["value"]:
             f["name"].update(value=f"{f['type']['value']} {date.today().year + 1}", status="found")
     offers = list(dict.fromkeys(o.strip().rstrip(".")[:80] for o in x.offers if o.strip()))[:8]
+    packages = _packages(x, pages, all_text, page_of)
+    ideas = _ideas(x, pages, page_of, [n["label"] for n in needs] + offers + [p["name"] for p in packages])
+    if from_file and not paged:
+        for v in f.values():
+            v["sourcePage"] = None
+        for n in needs:
+            n["source"] = None
     fields = [f[k] for k in ORDER]
-    return {"result": {"status": "valid", "reason": "", "pages": len(pages) if from_file else None, "fields": fields,
+    return {"result": {"status": "valid", "reason": "", "pages": len(pages) if paged else None, "fields": fields, "packages": packages, "ideas": ideas,
                        "missing": [x["key"] for x in fields if x["status"] == "missing"], "offers": offers, "from": s["source"]}}
 
 

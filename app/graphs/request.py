@@ -23,6 +23,8 @@ def _j(x) -> str:
 def event_block(ev: dict) -> str:
     keep = {k: ev.get(k) for k in ("name", "type", "city", "venue", "start", "end", "guests", "guestsLast", "audience", "age", "description", "offers")}
     keep["needs"] = [n.get("label") for n in ev.get("needs") or [] if n.get("on") is not False]
+    if ev.get("tiers"):
+        keep["packages"] = [{k: p.get(k) for k in ("name", "price", "benefits")} for p in ev["tiers"]]
     keep["organizer"] = (ev.get("org") or {}).get("name")
     return f"<event>\n{_j(keep)}\n</event>"
 
@@ -59,6 +61,11 @@ async def t_draft(s: TierState) -> TierState:
             "For countable gives set qty (think about the number of guests); for others set value in US dollars. "
             + (f"The sponsor gives at most ${limit} per event in total: at least one tier must fit. " if limit else "")
             + "Name tiers in 1–3 plain words (use the sponsor's own tier names when they fit). In return, offer what the sponsor wants most when the event can offer it.")
+    if s["event"].get("tiers"):
+        task = ("The event has its own sponsorship packages, each with a price. For each package return one tier with exactly the same name, and choose "
+                "which of this sponsor's gives (by giveId) could pay for it, adding up to about its price and never more. Prefer gives that answer the "
+                "event's needs. For countable gives set qty (think about the number of guests); for others set value in US dollars. Leave returns empty: "
+                "the packages already say what the sponsor gets. In the reason, say why this event suits this sponsor.")
     return {"draft": await llm.ask(TiersDraft, task, event_block(s["event"]) + "\n" + listing_block(l))}
 
 
@@ -78,8 +85,13 @@ def fallback_tiers(ev: dict, l: dict) -> list[dict]:
 async def t_enforce(s: TierState) -> TierState:
     ev, l = s["event"], s["listing"]
     d = s.get("draft")
-    tiers = rules.enforce_tiers([t.model_dump() for t in d.tiers] if d else [], l, ev)
-    used_fallback = False
+    raw, used_fallback = [t.model_dump() for t in d.tiers] if d else [], False
+    if ev.get("tiers"):          # the event's own packages: AI only filled in how this sponsor could pay for each
+        if not any(t.get("items") for t in raw):
+            raw = [{**fallback_tiers(ev, l)[0], "name": p["name"]} for p in ev["tiers"]]
+        tiers = rules.tiers_from_packages(ev["tiers"], raw, l, ev)
+    else:
+        tiers = rules.enforce_tiers(raw, l, ev)
     if not tiers:
         tiers = rules.enforce_tiers(fallback_tiers(ev, l), l, ev)
         used_fallback = True
@@ -90,7 +102,7 @@ async def t_enforce(s: TierState) -> TierState:
         g = rules.matched_gives(ev, l)
         q = rules.quote_for(ev, "|".join(x["match"] for x in g)) if g else ""
         reason = (f"Your proposal says {rules.lc_first(q)}, and " if q else "") + f"{sp} gives {rules.join_and([rules.lc_first(x['label']) for x in (g or l.get('gives') or [])[:3]])}."
-        if len(tiers) > 1:
+        if len(tiers) > 1 and not ev.get("tiers"):
             reason += f" The “{tiers[1]['name']}” tier gives {sp} a cheaper way to say yes."
     if not reason.endswith("Change anything you like."):
         reason = reason.rstrip() + " Change anything you like."

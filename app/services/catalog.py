@@ -7,16 +7,16 @@ from __future__ import annotations
 
 from datetime import date
 
-from .. import db, jobs
+from .. import db, jobs, rules
 from ..auth import Me
-from .common import fail, need
-from .requests import known_telegram, save_telegram
+from .common import activity, fail, need
+from .requests import known_telegram, save_telegram, transition
 
 # what an event looks like to a viewer: the row, its organizer as the viewer may see them
 EVENT = "to_jsonb(e) || jsonb_build_object('org', org_view(e.org_id, %(v)s))"
 LISTING = "to_jsonb(l) || jsonb_build_object('org', org_view(l.org_id, %(v)s))"
 
-EVENT_SEEN = """(e.listed or e.org_id = %(v)s or exists (select 1 from requests q where q.event_id = e.id and q.sponsor_org_id = %(v)s))"""
+EVENT_SEEN = """(((e.listed or e.org_id = %(v)s) and e.deleted_at is null) or exists (select 1 from requests q where q.event_id = e.id and q.sponsor_org_id = %(v)s))"""
 LISTING_SEEN = """(l.published or l.org_id = %(v)s or exists (select 1 from requests q where q.listing_id = l.id and q.org_id = %(v)s))"""
 
 
@@ -26,7 +26,7 @@ async def my_events(me: Me) -> list[dict]:
     return [r["row"] for r in await db.all(
         f"""select {EVENT} || jsonb_build_object('requests',
               coalesce((select jsonb_agg(jsonb_build_object('status', r.status)) from requests r where r.event_id = e.id), '[]')) as row
-            from events e where e.org_id = %(v)s order by e.past, e.start_date nulls last""", {"v": me.org_id})]
+            from events e where e.org_id = %(v)s and e.deleted_at is null order by e.past, e.start_date nulls last""", {"v": me.org_id})]
 
 
 async def get_event(me: Me | None, event_id: str) -> dict | None:
@@ -75,7 +75,7 @@ def visitor_event(row: dict) -> dict:
 
 async def open_events(me: Me | None) -> list[dict]:
     rows = await db.all(f"""select {EVENT} as row from events e
-                            where e.listed and not e.past and (e.start_date is null or e.start_date >= current_date)""", {"v": me.org_id if me else None})
+                            where e.deleted_at is null and e.listed and not e.past and (e.start_date is null or e.start_date >= current_date)""", {"v": me.org_id if me else None})
     # not signed in: the cards and fit counts still work; the proposal, answers and photos stay closed
     return [r["row"] if me else {k: v for k, v in r["row"].items() if k not in VISITOR_DROP} for r in rows]
 
@@ -111,6 +111,8 @@ async def save_event(me: Me, ev: dict) -> dict:
            "age": ev.get("age") or None, "cover": ev.get("cover") or None, "needs": db.J(ev.get("needs") or []), "offers": db.J(ev.get("offers") or []),
            "proposal": db.J(ev.get("proposal")) if ev.get("proposal") else None, "fields": db.J(ev.get("fields") or {}),
            "extra": db.J(ev.get("extra") or []), "photos": db.J(ev.get("photos") or []), "listed": ev.get("listed") is not False}
+    if "tiers" in ev:   # a page that doesn't know about packages (an old open tab) must not wipe them
+        row["tiers"] = db.J(rules.clean_packages(ev["tiers"]))
     async with db.tx() as c:
         raw_tg = ev.get("telegram") or await known_telegram(c, me.org_id)
         if not raw_tg:
@@ -118,7 +120,7 @@ async def save_event(me: Me, ev: dict) -> dict:
         await save_telegram(c, me, raw_tg)
         if ev.get("id"):
             sets = ", ".join(f"{k} = %({k})s" for k in row)
-            n = await db.run(f"update events set {sets} where id = %(id)s and org_id = %(org)s", {**row, "id": ev["id"], "org": me.org_id}, c)
+            n = await db.run(f"update events set {sets} where id = %(id)s and org_id = %(org)s and deleted_at is null", {**row, "id": ev["id"], "org": me.org_id}, c)
             if not n:
                 fail("That event isn't yours.", 404)
             event_id = ev["id"]
@@ -129,6 +131,37 @@ async def save_event(me: Me, ev: dict) -> dict:
         if row["listed"]:
             await jobs.enqueue("match_event", {"event_id": event_id}, dedupe_key=f"match_event:{event_id}", delay_s=20, c=c)
     return await get_event(me, event_id)
+
+
+ACTIVE = ("sent", "opened", "talking", "agreed")
+
+
+async def delete_event(me: Me, event_id: str) -> dict:
+    """No requests: gone for good. Requests still open or agreed: refused, naming the sponsors. Only finished requests:
+    it leaves every list, and the sponsors keep their history of it."""
+    need(me, "organizer")
+    async with db.tx() as c:
+        # locking the event also makes a request being sent for it right now wait (requests.send reads it "for share")
+        ev = await db.one("select id, name from events where id = %s and org_id = %s and deleted_at is null for update", (event_id, me.org_id), c)
+        if not ev:
+            fail("That event isn't there any more, or it isn't yours.", 404)
+        rows = await db.all("""select r.id, r.status::text as status, r.returned_at, o.name from requests r join orgs o on o.id = r.sponsor_org_id
+                               where r.event_id = %s order by o.name""", (event_id,), c)
+        busy = list(dict.fromkeys(r["name"] for r in rows if r["status"] in ACTIVE and not (r["status"] == "sent" and r["returned_at"])))
+        if busy:
+            fail(f"You still have a request open with {rules.join_and(busy)}. Withdraw or cancel it first, then delete {ev['name']}.", 409)
+        await activity("event_deleted", org_id=me.org_id, user_id=me.user_id, ref_id=event_id, data={"kept_requests": len(rows)}, c=c)
+        await db.run("delete from embeddings where owner_kind = 'event' and owner_id = %s", (event_id,), c)
+        if not rows:
+            await db.run("delete from events where id = %s", (event_id,), c)
+            return {"deleted": True, "kept": 0}
+        for r in rows:            # never opened in 14 days, and already handed back: close it
+            if r["status"] == "sent":
+                await transition(c, r["id"], "withdrawn", side="organizer", user_id=me.user_id)
+        for table in ("request_drafts", "invites", "suggestions"):
+            await db.run(f"delete from {table} where event_id = %s", (event_id,), c)
+        await db.run("update events set deleted_at = now(), listed = false where id = %s", (event_id,), c)
+        return {"deleted": True, "kept": len(rows)}
 
 
 # ---------- listings ----------

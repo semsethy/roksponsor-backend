@@ -12,7 +12,7 @@ from datetime import date
 
 from psycopg import AsyncConnection
 
-from .. import db, jobs
+from .. import db, jobs, rules
 from ..auth import Me
 from . import mail, money
 from .common import activity, fail, need, notify, setting
@@ -23,7 +23,10 @@ TRANSITIONS: dict[str, dict[str, set[str]]] = {
     "opened": {"talking": {"sponsor"}, "not_a_fit": {"sponsor"}, "withdrawn": {"organizer"}},
     "talking": {"agreed": {"organizer", "sponsor"}, "not_a_fit": {"sponsor"}, "withdrawn": {"organizer"}, "cancelled": {"organizer", "sponsor"}},
     "agreed": {"talking": {"organizer", "sponsor"}, "done": {"organizer"}, "cancelled": {"organizer", "sponsor"}},
+    "not_a_fit": {"opened": {"sponsor"}},   # "Undo", for REOPEN_DAYS (see reopen(), which checks the rest)
 }
+REOPEN_DAYS = 7
+MAX_TIERS = rules.MAX_TIERS
 
 # how a request looks to the viewer's org (%(v)s). The organizer never sees the sponsor's AI screening, and the
 # sponsor sees the organizer's contact only once they're talking.
@@ -131,6 +134,9 @@ async def transition(c: AsyncConnection, request_id: str, to: str, *, side: str,
                      (db.J({"tierId": t.get("id"), "tierName": t.get("name"), "total": total, "by": side, "at": now_ms()}), request_id), c)
         if len(r["tiers"] or []) > 1:
             note = note or f"Tier: {t.get('name')}"
+    elif to == "opened" and old == "not_a_fit":
+        await db.run("update requests set decline = null where id = %s", (request_id,), c)
+        note = note or "Undo: open again"
     elif to == "talking" and old == "agreed":
         await db.run("update requests set agreed = null where id = %s", (request_id,), c)
         note = note or "Undo: not agreed yet"
@@ -153,7 +159,8 @@ async def transition(c: AsyncConnection, request_id: str, to: str, *, side: str,
     await activity("status_changed", org_id=actor_org, user_id=user_id, ref_id=request_id, data={"from": old, "to": to, "side": side, "source": source}, c=c)
 
     msg = {
-        "opened": f"{me_name} opened your request for {ev_name}.",
+        "opened": (f"{me_name} opened your request for {ev_name} again. They're taking another look." if old == "not_a_fit"
+                   else f"{me_name} opened your request for {ev_name}."),
         "talking": (f"{me_name} undid “We've agreed” for {ev_name}. You're back to talking." if old == "agreed"
                     else f"{me_name} is interested in your request for {ev_name}."),
         "agreed": f"{me_name} marked “We've agreed” for {ev_name}. Check the terms, or undo if that's wrong.",
@@ -164,11 +171,12 @@ async def transition(c: AsyncConnection, request_id: str, to: str, *, side: str,
     if msg:
         to_org, href = (r["sponsor_org_id"], f"#/inbox/{request_id}") if side == "organizer" else (r["org_id"], f"#/requests/{request_id}")
         email = None
-        if to != "opened" and side in ("organizer", "sponsor"):   # "opened" stays in the app: it's not news worth an email
+        if (to != "opened" or old == "not_a_fit") and side in ("organizer", "sponsor"):   # "opened" stays in the app: it's not news worth an email
             who = await org_contact(actor_org, c)
             first = (who["person"] or who["name"]).split(" ")[0] or who["name"]
             extra = {"talking": "Message them on Telegram or reply to this email to agree the details." if old != "agreed" else "",
                      "agreed": "Open it to check the terms. Either of you can undo it.",
+                     "opened": "They took back their “not a fit”. You don't need to do anything: we email you when they answer.",
                      "not_a_fit": "Their reason is on the request. We show you sponsors that fit better.",
                      "withdrawn": "Nothing more to do. It's gone from your requests.",
                      "done": "Open it to confirm the report."}.get(to, "")
@@ -226,7 +234,7 @@ async def send(me: Me, event_id: str, listing_id: str) -> dict:
         if not draft_row:
             fail("This request has no details yet. Go back to step 1.")
         d = draft_row["draft"] or {}
-        if not await db.val("select 1 from events where id = %s and org_id = %s", (event_id, me.org_id), c):
+        if not await db.val("select 1 from events where id = %s and org_id = %s and deleted_at is null for share", (event_id, me.org_id), c):
             fail("You can only send requests for your own events.")
         sponsor = await db.val("select org_id from listings where id = %s and published", (listing_id,), c)
         if not sponsor:
@@ -236,8 +244,8 @@ async def send(me: Me, event_id: str, listing_id: str) -> dict:
         tiers = [t for t in (d.get("tiers") or []) if t.get("items")]
         if not tiers:
             fail("Ask for at least one thing in your tier.")
-        if len(tiers) > 3:
-            fail("A request has at most 3 tiers.")
+        if len(tiers) > MAX_TIERS:
+            fail(f"A request has at most {MAX_TIERS} packages.")
         main = next((t for t in tiers if t.get("main")), tiers[0])
         tiers = [{**t, "main": t.get("id") == main.get("id")} for t in tiers]
         raw_tg = d.get("telegram") or await known_telegram(c, me.org_id)
@@ -333,6 +341,33 @@ async def decline(me: Me, request_id: str, text: str) -> dict:
     return await move(me, request_id, "not_a_fit", note=str(text or "").strip()[:2000])
 
 
+async def reopen(me: Me, request_id: str) -> dict:
+    """The sponsor takes back "Not a fit": the request is open again and the organizer is told. Only for a few days, only
+    before the event starts, and only if they said no before talking (stopping a talk is final)."""
+    need(me, "sponsor")
+    async with db.tx() as c:
+        r = await db.one("""select r.org_id, r.sponsor_org_id, r.status::text as status, e.deleted_at, e.start_date,
+                                   (e.start_date is not null and e.start_date <= current_date) as started,
+                                   exists (select 1 from request_status_history h where h.request_id = r.id and h.to_status = 'talking') as talked,
+                                   coalesce((select max(h.at) from request_status_history h where h.request_id = r.id and h.to_status = 'not_a_fit'), r.updated_at)
+                                     < now() - make_interval(days => %s) as late
+                            from requests r join events e on e.id = r.event_id where r.id = %s for update of r for share of e""", (REOPEN_DAYS, request_id), c)
+        if not r or r["sponsor_org_id"] != me.org_id:
+            fail("That request isn't yours.", 404)
+        if r["status"] != "not_a_fit":
+            fail("There's no “not a fit” to undo on this request.")
+        if r["deleted_at"]:
+            fail("The organizer removed this event, so it can't be opened again.")
+        if r["started"]:
+            fail("This event has already started, so it can't be opened again.")
+        if r["talked"]:
+            fail("You stopped talking about this one, so it can't be opened again. The organizer can ask you for their next event.")
+        if r["late"]:
+            fail(f"You can undo “Not a fit” for {REOPEN_DAYS} days. That time has passed.")
+        await transition(c, request_id, "opened", side="sponsor", user_id=me.user_id)
+    return await get_request(me, request_id)
+
+
 async def withdraw(me: Me, request_id: str) -> dict:
     """Not opened yet: you get it back (credits refunded). Opened: it stays used."""
     need(me, "organizer")
@@ -356,7 +391,7 @@ async def get_draft(me: Me, event_id: str, listing_id: str) -> dict | None:
 
 async def save_draft(me: Me, event_id: str, listing_id: str, draft: dict) -> dict:
     need(me, "organizer")
-    if not await db.val("select 1 from events where id = %s and org_id = %s", (event_id, me.org_id)):
+    if not await db.val("select 1 from events where id = %s and org_id = %s and deleted_at is null", (event_id, me.org_id)):
         fail("You can only make requests for your own events.")
     await db.run("""insert into request_drafts (org_id, event_id, listing_id, draft, updated_at) values (%s, %s, %s, %s, now())
                     on conflict (org_id, event_id, listing_id) do update set draft = excluded.draft, updated_at = now()""",
@@ -381,7 +416,7 @@ async def delete_draft(me: Me, event_id: str, listing_id: str) -> None:
 async def invite(me: Me, event_id: str) -> None:
     need(me, "sponsor")
     async with db.tx() as c:
-        ev = await db.one("select id, org_id, name from events where id = %s and listed", (event_id,), c)
+        ev = await db.one("select id, org_id, name from events where id = %s and listed and deleted_at is null", (event_id,), c)
         lid = await db.val("select id from listings where org_id = %s and published", (me.org_id,), c)
         if not ev or not lid:
             fail("Publish your listing first.")

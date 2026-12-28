@@ -40,7 +40,7 @@ def event_from_row(e: dict) -> dict:
             "city": e.get("city") or "", "venue": e.get("venue") or "", "dateKind": e.get("date_kind") or "one",
             "start": e.get("start_date") or "", "end": e.get("end_date") or "", "guests": e.get("guests"), "guestsLast": e.get("guests_last"),
             "audience": e.get("audience") or "", "age": e.get("age") or "", "needs": e.get("needs") or [], "offers": e.get("offers") or [],
-            "proposal": e.get("proposal"), "listed": e.get("listed", True), "past": e.get("past", False), "org": org_from_row(e.get("org"))}
+            "tiers": e.get("tiers") or [], "proposal": e.get("proposal"), "listed": e.get("listed", True), "past": e.get("past", False), "org": org_from_row(e.get("org"))}
 
 
 def listing_from_row(l: dict) -> dict:
@@ -101,7 +101,7 @@ class DbData:
 
     async def open_events(self) -> list[dict]:
         return [event_from_row(r["row"]) for r in await db.all(
-            f"select {EV} where e.listed and not e.past and (e.start_date is null or e.start_date >= current_date)")]
+            f"select {EV} where e.deleted_at is null and e.listed and not e.past and (e.start_date is null or e.start_date >= current_date)")]
 
     async def get_request(self, request_id: str) -> dict:
         r = await db.one("""select to_jsonb(r) || jsonb_build_object(

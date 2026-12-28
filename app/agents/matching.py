@@ -73,7 +73,7 @@ async def vectors(kind: str, items: list[dict], text_of) -> dict[str, list[float
 
 async def load(s: State) -> State:
     if s["mode"] == "event":
-        row = await db.one("select org_id from events where id = %s and listed and not past", (s["target_id"],))
+        row = await db.one("select org_id from events where id = %s and listed and not past and deleted_at is null and (start_date is null or start_date >= current_date)", (s["target_id"],))
     else:
         row = await db.one("select org_id from listings where id = %s and published", (s["target_id"],))
     if not row:

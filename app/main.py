@@ -278,6 +278,11 @@ async def save_event(body: dict = Body(...), me: Me = Depends(current_me)):
     return await catalog.save_event(me, body)
 
 
+@app.delete("/v1/events/{event_id}")
+async def delete_event(event_id: str, me: Me = Depends(current_me)):
+    return await catalog.delete_event(me, event_id)
+
+
 @app.get("/v1/listings")
 async def listings(me: Me | None = Depends(optional_me)):
     """Public too: published listings are what the home page and Find sponsors show."""
@@ -356,6 +361,8 @@ async def request_action(request_id: str, action: str, body: dict = Body(default
         return await requests.report(me, request_id, body.get("report") or {})
     if action == "decline":
         return await requests.decline(me, request_id, body.get("text", ""))
+    if action == "reopen":                      # the sponsor takes back "Not a fit"
+        return await requests.reopen(me, request_id)
     if action == "withdraw":
         return await requests.withdraw(me, request_id)
     fail("Unknown action.", 404)
@@ -473,7 +480,8 @@ async def suggestions(me: Me = Depends(current_me)):
                                   to_jsonb(e) as event, to_jsonb(l) || jsonb_build_object('org', org_view(l.org_id, %(v)s)) as listing,
                                   org_view(e.org_id, %(v)s) as organizer
                            from suggestions s join events e on e.id = s.event_id join listings l on l.id = s.listing_id
-                           where s.org_id = %(v)s and s.status in ('new', 'seen') and l.published and e.listed and not e.past
+                           where s.org_id = %(v)s and s.status in ('new', 'seen') and l.published and e.listed and not e.past and e.deleted_at is null
+                             and (e.start_date is null or e.start_date >= current_date)
                              and not exists (select 1 from requests r where r.event_id = s.event_id and r.listing_id = s.listing_id and r.status <> 'withdrawn')
                            order by s.status, s.score desc, s.created_at desc limit 30""", {"v": me.org_id})
 

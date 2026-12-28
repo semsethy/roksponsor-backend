@@ -21,7 +21,8 @@ CATEGORIES = ["cash", "products", "promo", "services", "other"]
 RULE_KINDS = ["city", "minGuests", "notice", "need", "maxTotal", "wantsMost"]
 REQ_TYPES = ["rule", "yes_no", "number", "choice", "text"]
 RATING_TEXT = ["No evidence", "Weak", "Some", "Good", "Strong"]
-MAX_TIERS = 3
+MAX_TIERS = 5            # packages on an event, and in a request
+SUGGESTED_TIERS = 3      # how many AI may make up when the event has no packages of its own
 
 
 # ---------- small helpers (util.js) ----------
@@ -304,7 +305,7 @@ def enforce_tiers(raw_tiers: list[dict], listing: dict, event: dict) -> list[dic
     gives = {g["id"]: g for g in listing.get("gives") or [] if g.get("id")}
     wants = {w["id"]: w for w in listing.get("wants") or [] if w.get("id")}
     tiers = []
-    for i, t in enumerate(raw_tiers[:MAX_TIERS]):
+    for i, t in enumerate(raw_tiers[:SUGGESTED_TIERS]):
         items = []
         for it in t.get("items") or []:
             g = gives.get(it.get("giveId"))
@@ -359,14 +360,83 @@ def enforce_tiers(raw_tiers: list[dict], listing: dict, event: dict) -> list[dic
                 if n["value"] > 0:
                     small["items"].append(n)
             if small["items"] and tier_total(small) <= limit:
-                if len(tiers) >= MAX_TIERS:
-                    tiers = [main] + [t for t in tiers if t is not main][: MAX_TIERS - 2]
+                if len(tiers) >= SUGGESTED_TIERS:
+                    tiers = [main] + [t for t in tiers if t is not main][: SUGGESTED_TIERS - 2]
                 small["id"] = f"t{len(tiers) + 1}"
                 tiers.append(small)
     tiers.sort(key=lambda t: (not t["main"], -tier_total(t)))
     for i, t in enumerate(tiers):
         t["id"] = f"t{i + 1}"
     return tiers
+
+
+def clean_packages(raw: Any) -> list[dict]:
+    """The organizer's own packages, as stored on the event: a name, an optional price, and what the sponsor gets."""
+    out, ids = [], set()
+    for i, t in enumerate(raw if isinstance(raw, list) else []):
+        if not isinstance(t, dict) or not str(t.get("name") or "").strip():
+            continue
+        price = num(t.get("price"))
+        pid = str(t.get("id") or f"p{i + 1}")[:40]
+        while pid in ids:
+            pid += "x"
+        ids.add(pid)
+        benefits = list(dict.fromkeys(str(b).strip()[:160] for b in (t.get("benefits") or []) if str(b or "").strip()))[:15]
+        page = t["source"].get("page") if isinstance(t.get("source"), dict) else None
+        out.append({"id": pid, "name": str(t["name"]).strip()[:60], "price": round(price, 2) if price > 0 else None, "benefits": benefits, **({"ai": True} if t.get("ai") is True else {}),
+                    **({"source": {"page": int(page)}} if isinstance(page, (int, float)) and page else {})})
+    return out[:MAX_TIERS]
+
+
+def _same_thing(a: str, b: str) -> bool:
+    """Whether a package's benefit (b) is the sponsor's want (a): it says everything the want says, or it's a shorter way
+    to say it with at least two main words ("Logo" alone doesn't promise "Logo on the backdrop")."""
+    skip = {"the", "and", "our", "your", "for", "with", "from", "into", "at", "on", "of", "in", "a", "an", "to"}
+    words = lambda t: {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z0-9]+", str(t or "").lower()) if w not in skip and len(w) > 2}  # noqa: E731
+    x, y = words(a), words(b)
+    return bool(x and y) and (x <= y or (len(y) > 1 and y <= x))
+
+
+def tiers_from_packages(packages: list[dict], raw_tiers: list[dict], listing: dict, event: dict) -> list[dict]:
+    """The event's own packages as an ask to one sponsor. Names, prices and benefits are the organizer's, word for word.
+    The model only chooses which of the sponsor's gives pay for each one, and code keeps those within the give's limits
+    and adds up to the package's price: what the gives don't cover stays as an open line, so the total is never invented."""
+    by_name = {str(t.get("name") or "").strip().lower(): t for t in raw_tiers}
+    wants = [w for w in listing.get("wants") or [] if w.get("id")]
+    out = []
+    for p in packages[:MAX_TIERS]:
+        raw = by_name.get(p["name"].lower())
+        safe = enforce_tiers([{**raw, "main": True}], {**listing, "requirements": []}, event) if raw else []
+        items, left = [], num(p.get("price"))
+        priced = left > 0
+        for it in safe[0]["items"] if safe else []:
+            it = dict(it)
+            if priced and it["value"] > left:
+                unit = it["value"] / it["qty"] if it.get("qty") else 0
+                if unit:
+                    it["qty"] = int(left // unit)
+                    it["value"] = round(it["qty"] * unit)
+                else:
+                    it["value"] = round(left)
+            if it["value"] > 0:
+                items.append(it)
+                left -= it["value"]
+        if priced and round(left) > 0:
+            items.append({"giveId": None, "label": f"{p['name']} package" if not items else f"The rest of the {p['name']} package", "value": round(left), "own": True})
+        elif not items:
+            items.append({"giveId": None, "label": f"{p['name']} package", "value": 0, "own": True})
+        returns, used = [], set()
+        for b in p.get("benefits") or []:
+            w = next((w for w in wants if w["id"] not in used and _same_thing(w.get("label"), b)), None)
+            if w:
+                used.add(w["id"])
+            returns.append({"wantId": w["id"] if w else None, "label": b, "qty": 1, **({} if w else {"own": True})})
+        out.append({"id": p["id"], "name": p["name"], "main": False, "price": p.get("price"), "items": items, "returns": returns})
+    if out:
+        limit = next((num(r["rule"]["value"]) for r in listing.get("requirements") or [] if (r.get("rule") or {}).get("kind") == "maxTotal"), None)
+        fits = [t for t in out if limit is None or tier_total(t) <= limit]
+        (max(fits, key=tier_total) if fits else min(out, key=tier_total))["main"] = True
+    return out
 
 
 # ---------- listings ----------
