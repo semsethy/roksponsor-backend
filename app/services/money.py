@@ -44,7 +44,7 @@ async def wallet(me: Me) -> dict | None:
     async with db.tx() as c:
         await refund_unopened(c, me.org_id)
     fc = await db.val("select fc from wallets where org_id = %s", (me.org_id,)) or 0
-    ledger = await db.all("select at, text, n, balance from credit_ledger where org_id = %s order by at desc, id desc limit 100", (me.org_id,))
+    ledger = await db.all("select at, text, n, balance, request_id from credit_ledger where org_id = %s order by at desc, id desc limit 100", (me.org_id,))
     per = int(await setting("per_request_fc"))
     return {"fc": fc, "ledger": ledger, "perRequest": per, "requestsLeft": fc // per}
 
@@ -65,9 +65,12 @@ async def buy_pack(me: Me, pack_id: str) -> dict:
 async def billing(me: Me) -> dict:
     need(me, "sponsor")
     b = await db.one("select plan, next_plan, renews_on from billing where org_id = %s", (me.org_id,)) or {"plan": "explorer", "next_plan": None, "renews_on": None}
-    invoices = await db.all("select at, plan, amount, status from invoices where org_id = %s order by at desc", (me.org_id,))
+    invoices = await db.all("""select i.at, i.plan, i.amount, i.status, p.receipt from invoices i left join payments p on p.provider_ref = i.payment_ref
+                               where i.org_id = %s order by i.at desc""", (me.org_id,))
+    team = await db.val("select count(*) from profiles where org_id = %s", (me.org_id,))
+    listings = await db.val("select count(*) from listings where org_id = %s and published", (me.org_id,))
     screened = await db.val("select count(*) from requests where sponsor_org_id = %s and created_at >= date_trunc('month', now())", (me.org_id,))
-    return {**b, "invoices": invoices, "screened": screened}
+    return {**b, "invoices": invoices, "screened": screened, "team": team, "listings": listings}
 
 
 async def schedule_plan(me: Me, plan: str) -> dict:

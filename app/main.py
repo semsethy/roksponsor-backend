@@ -30,7 +30,7 @@ from .config import settings
 from .data import DbData, save_local
 from .graphs import listing, match, proposal, request as req
 from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody, PairBody, ReportBody, RequestBody, TextBody)
-from .services import accounts, catalog, money, offers, requests
+from .services import accounts, catalog, money, offers, payments, requests
 from .services.common import fail
 
 STARTED = time.monotonic()
@@ -203,6 +203,16 @@ async def patch_me(body: dict = Body(...), me: Me = Depends(current_me)):
     return await accounts.update_profile(me, body)
 
 
+@app.post("/v1/org/team")
+async def team_invite(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await accounts.team_invite(me, body.get("email", ""), body.get("role", ""))
+
+
+@app.patch("/v1/org/team")
+async def team_change(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await accounts.team_change(me, body.get("email", ""), body.get("role"), bool(body.get("remove")))
+
+
 @app.patch("/v1/org")
 async def patch_org(body: dict = Body(...), me: Me = Depends(current_me)):
     return await accounts.update_org(me, body)
@@ -328,10 +338,18 @@ async def request_action(request_id: str, action: str, body: dict = Body(default
         return await offers.send_offer(me, request_id, body)
     if action == "telegram":
         return await offers.send_offer(me, request_id, body, source="telegram")
+    if action == "event-changed":
+        return await offers.event_changed(me, request_id, body.get("kind", ""), body.get("start"), body.get("words", ""))
+    if action == "new-date":
+        return await offers.new_date_answer(me, request_id, bool(body.get("ok")))
     if action == "stop":
         return await offers.stop(me, request_id, body.get("words", ""))
     if action == "confirm-report":
         return await offers.confirm_report(me, request_id)
+    if action == "report-more":
+        return await offers.ask_more(me, request_id, body.get("text", ""))
+    if action == "report-again":
+        return await offers.update_report(me, request_id, body.get("report") or {})
     if action == "undo-agree":
         return await requests.undo_agree(me, request_id)
     if action == "report":
@@ -370,6 +388,18 @@ async def invite(body: dict = Body(...), me: Me = Depends(current_me)):
     return {"ok": True}
 
 
+@app.delete("/v1/invites/{event_id}")
+async def uninvite(event_id: str, me: Me = Depends(current_me)):
+    await requests.uninvite(me, event_id)
+    return {"ok": True}
+
+
+@app.post("/v1/invites/{invite_id}/answer")
+async def answer_invite(invite_id: str, body: dict = Body(...), me: Me = Depends(current_me)):
+    await requests.answer_invite(me, invite_id, bool(body.get("no", True)))
+    return {"ok": True}
+
+
 @app.get("/v1/invites")
 async def invites(me: Me = Depends(current_me)):
     return await requests.my_invites(me)
@@ -384,6 +414,36 @@ async def wallet(me: Me = Depends(current_me)):
 @app.post("/v1/wallet/buy")
 async def buy(body: dict = Body(...), me: Me = Depends(current_me)):
     return await money.buy_pack(me, body.get("packId", ""))
+
+
+@app.get("/v1/payments/price")
+async def payment_price(n: int):
+    return {"n": n, "price": payments.price_for(n)}
+
+
+@app.post("/v1/payments")
+async def payment_new(body: dict = Body(...), me: Me = Depends(current_me)):
+    return await payments.create(me, body)
+
+
+@app.get("/v1/payments/{payment_id}")
+async def payment_get(payment_id: str, me: Me = Depends(current_me)):
+    return await payments.get(me, payment_id)
+
+
+@app.post("/v1/payments/{payment_id}/test")
+async def payment_test(payment_id: str, body: dict = Body(...), me: Me = Depends(current_me)):
+    """TEST MODE: stands in for the bank until a KHQR/card provider is connected."""
+    return await payments.test_result(me, payment_id, bool(body.get("ok")))
+
+
+@app.post("/v1/payments/webhook")
+async def payment_webhook(request: Request):
+    raw = await request.body()
+    if not payments.webhook_ok(request.headers.get("x-signature", ""), raw):
+        raise HTTPException(401, "Bad signature")
+    data = await request.json()
+    return await payments.settle(str(data.get("paymentId")), data.get("status") == "paid", data.get("ref"))
 
 
 @app.get("/v1/billing")

@@ -418,10 +418,15 @@ def test_offers_both_say_yes_telegram_stop_confirm(api):
     assert r["history"][-1]["source"] == "telegram"
     r = api.post(f"/v1/requests/{rid}/yes", headers=g).json()
     assert r["status"] == "agreed" and r["items"][0]["value"] == 500
-    assert any(n["text"].startswith("You both said yes") for n in api.get("/v1/notifications", headers=g).json())
+    assert any(n["text"].startswith("Agreed: ") for n in api.get("/v1/notifications", headers=g).json())
     assert api.post(f"/v1/requests/{rid}/confirm-report", headers=g).status_code == 400              # no report yet
     api.post(f"/v1/requests/{rid}/report", headers=h, json={"report": {"summary": "500 came.", "guests": 500}})
     assert api.post(f"/v1/requests/{rid}/confirm-report", headers=h).status_code == 400              # only the sponsor
+    assert api.post(f"/v1/requests/{rid}/report-more", headers=g, json={"text": ""}).status_code == 400
+    r = api.post(f"/v1/requests/{rid}/report-more", headers=g, json={"text": "Could you add a photo of the pick-up zone?"}).json()
+    assert r["report"]["moreAsked"]["text"].startswith("Could you")
+    r = api.post(f"/v1/requests/{rid}/report-again", headers=h, json={"report": {"summary": "500 came. Photo added.", "guests": 500, "proofs": [{"label": "Zone", "link": "https://example.com/p"}]}}).json()
+    assert "moreAsked" not in r["report"] and r["report"]["summary"].endswith("Photo added.")
     r = api.post(f"/v1/requests/{rid}/confirm-report", headers=g).json()
     assert r["report"]["confirmedAt"] and r["history"][-1]["note"] == "Confirmed the report"
     # stop politely while talking: the organizer's stop is a withdrawal
@@ -456,4 +461,77 @@ def test_withdraw_unopened_refunds_and_worker_reminds_then_returns(api):
     api.sql("update requests set created_at = now() - interval '15 days' where id = %s", rid)
     out = api.run_job("refunds")
     assert out["returned"] >= 1
-    assert any("you have it back" in n["text"] for n in api.get("/v1/notifications", headers=h).json())
+    assert any(n["text"].startswith("You have your request to") for n in api.get("/v1/notifications", headers=h).json())
+
+
+def test_payments_test_mode_credits_and_plan(api):
+    """Buying requests and a plan: the price is worked out on the server, the test buttons stand in for the bank,
+    a paid payment adds credits (or starts the plan) once, and gets a receipt number."""
+    h, g = api.sign_in(SOKHA), api.sign_in(GRAB)
+    assert api.get("/v1/payments/price?n=12").json()["price"] == 10
+    assert api.get("/v1/payments/price?n=1").json()["price"] == 1.5
+    assert api.get("/v1/payments/price?n=7").json()["price"] == 8     # a pack of 5 and 2 more
+    assert api.get("/v1/payments/price?n=0").status_code == 400
+    fc = api.get("/v1/wallet", headers=h).json()["fc"]
+    p = api.post("/v1/payments", headers=h, json={"n": 12, "way": "khqr", "amount": 0.01}).json()
+    assert p["amount"] == 10 and p["status"] == "pending" and p["expiresAt"] and p["test"]
+    assert api.post("/v1/payments", headers=g, json={"n": 12}).status_code == 400          # sponsors don't buy requests
+    assert api.get(f"/v1/payments/{p['id']}", headers=g).status_code == 404               # not yours
+    q = api.post(f"/v1/payments/{p['id']}/test", headers=h, json={"ok": True}).json()
+    assert q["status"] == "paid" and q["receipt"].startswith("RS-")
+    assert api.get("/v1/wallet", headers=h).json()["fc"] == fc + 120
+    api.post(f"/v1/payments/{p['id']}/test", headers=h, json={"ok": True})                 # twice: still once
+    assert api.get("/v1/wallet", headers=h).json()["fc"] == fc + 120
+    bad = api.post("/v1/payments", headers=h, json={"n": 1, "way": "card"}).json()
+    assert api.post(f"/v1/payments/{bad['id']}/test", headers=h, json={"ok": False}).json()["status"] == "failed"
+    pl = api.post("/v1/payments", headers=g, json={"what": "plan", "plan": "starter", "way": "card"}).json()
+    assert pl["amount"] == 39
+    api.post(f"/v1/payments/{pl['id']}/test", headers=g, json={"ok": True})
+    b = api.get("/v1/billing", headers=g).json()
+    assert b["plan"] == "starter" and b["invoices"][0]["amount"] in (39, "39.00", 39.0)
+    assert api.post("/v1/payments/webhook", json={"paymentId": pl["id"], "status": "paid"}).status_code == 401
+
+
+
+def test_team_invite_change_and_remove(api):
+    h = api.sign_in(GRAB)
+    api.sql("update billing set plan = 'professional' where org_id = (select org_id from profiles where email = %s)", GRAB)
+    o = api.post("/v1/org/team", headers=h, json={"email": "New.Mate@Example.com", "role": "Only look"})
+    assert o.status_code == 200, o.text
+    assert any(m.get("email") == "new.mate@example.com" and m.get("wait") for m in o.json()["team"])
+    assert api.post("/v1/org/team", headers=h, json={"email": "new.mate@example.com"}).status_code == 400
+    o = api.patch("/v1/org/team", headers=h, json={"email": "new.mate@example.com", "role": "Say yes or no"}).json()
+    assert [m for m in o["team"] if m.get("email") == "new.mate@example.com"][0]["role"] == "Say yes or no"
+    o = api.patch("/v1/org/team", headers=h, json={"email": "new.mate@example.com", "remove": True}).json()
+    assert not any(m.get("email") == "new.mate@example.com" for m in o["team"])
+
+
+def test_organizer_turns_down_an_invite_and_takes_it_back(api):
+    grab = api.sign_in(GRAB)
+    ev = api.sql("select e.id from events e join orgs o on o.id = e.org_id join profiles p on p.org_id = o.id where p.email = %s and e.listed limit 1", SOKHA)[0]["id"]
+    api.sql("delete from invites where event_id = %s and sponsor_org_id = (select org_id from profiles where email = %s)", ev, GRAB)
+    assert api.post("/v1/invites", headers=grab, json={"eventId": ev}).status_code == 200
+    sokha = api.sign_in(SOKHA)
+    inv = [i for i in api.get("/v1/invites", headers=sokha).json() if i["event_id"] == ev and not i["declined_at"]][0]
+    assert api.post(f"/v1/invites/{inv['id']}/answer", headers=grab, json={"no": True}).status_code == 403
+    assert api.post(f"/v1/invites/{inv['id']}/answer", headers=sokha, json={"no": True}).status_code == 200
+    assert [i for i in api.get("/v1/invites", headers=sokha).json() if i["id"] == inv["id"]][0]["declined_at"]
+    assert api.post(f"/v1/invites/{inv['id']}/answer", headers=sokha, json={"no": False}).status_code == 200
+    assert not [i for i in api.get("/v1/invites", headers=sokha).json() if i["id"] == inv["id"]][0]["declined_at"]
+
+
+def test_event_moves_then_is_cancelled(api):
+    row = api.sql("""select r.id, r.event_id, (select email from profiles where org_id = r.org_id and demo limit 1) as org_mail,
+                            (select email from profiles where org_id = r.sponsor_org_id and demo limit 1) as sp_mail
+                     from requests r where r.status = 'agreed' order by r.created_at limit 1""")[0]
+    rid, ev = row["id"], row["event_id"]
+    h, g = api.sign_in(row["org_mail"]), api.sign_in(row["sp_mail"])
+    assert api.post(f"/v1/requests/{rid}/event-changed", headers=g, json={"kind": "moved", "start": "2027-04-03"}).status_code == 403
+    r = api.post(f"/v1/requests/{rid}/event-changed", headers=h, json={"kind": "moved", "start": "2027-04-03", "words": "The park is closed."}).json()
+    assert r["change"]["kind"] == "moved" and r["change"]["now"]["start"] == "2027-04-03" and r["status"] == "agreed"
+    assert str(api.sql("select start_date from events where id = %s", ev)[0]["start_date"]) == "2027-04-03"
+    r = api.post(f"/v1/requests/{rid}/new-date", headers=g, json={"ok": True}).json()
+    assert r["change"]["answer"] == "yes" and r["status"] == "agreed"
+    assert api.post(f"/v1/requests/{rid}/new-date", headers=g, json={"ok": False}).status_code == 400    # already answered
+    r = api.post(f"/v1/requests/{rid}/event-changed", headers=h, json={"kind": "off", "words": "The venue lost its permit."}).json()
+    assert r["status"] == "cancelled" and r["change"]["kind"] == "off"

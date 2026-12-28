@@ -13,6 +13,7 @@ create extension if not exists pgcrypto;
 -- ---------- types ----------
 do $$ begin create type user_role as enum ('organizer', 'sponsor'); exception when duplicate_object then null; end $$;
 do $$ begin create type request_status as enum ('sent', 'opened', 'talking', 'agreed', 'done', 'not_a_fit', 'withdrawn'); exception when duplicate_object then null; end $$;
+alter type request_status add value if not exists 'cancelled';   -- the event was cancelled, or its new date didn't work
 do $$ begin create type status_source as enum ('web', 'telegram', 'system'); exception when duplicate_object then null; end $$;
 
 -- ---------- organizations and people ----------
@@ -160,6 +161,9 @@ create table if not exists requests (
   updated_at timestamptz not null default now()
 );
 create index if not exists requests_org on requests (org_id, updated_at desc);
+-- the profile and company pages: a website or Facebook page, and a logo (storage path or URL)
+alter table orgs add column if not exists web text;
+alter table orgs add column if not exists logo text;
 -- offers going back and forth (services/offers.py), the one reminder and the return after 14 days
 alter table requests add column if not exists offer jsonb;
 alter table requests add column if not exists reminded_at timestamptz;
@@ -202,6 +206,8 @@ create table if not exists invites (
   at timestamptz not null default now(),
   unique (event_id, sponsor_org_id)
 );
+alter table invites add column if not exists declined_at timestamptz;
+alter table requests add column if not exists change jsonb;   -- the event moved or was cancelled: {kind: moved|off, was, now, words, at, answer}
 
 create table if not exists notifications (
   id bigint generated always as identity primary key,
@@ -251,6 +257,28 @@ create table if not exists billing (
   next_plan text check (next_plan in ('explorer', 'starter', 'professional', 'enterprise')),
   renews_on date not null default (current_date + 30)
 );
+-- payments (services/payments.py): KHQR or card; TEST MODE until a provider is connected
+create sequence if not exists receipt_no start 131;
+create table if not exists payments (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references orgs (id) on delete cascade,
+  user_id uuid,
+  what text not null check (what in ('credits', 'plan')),
+  n int,
+  plan text,
+  amount numeric(10,2) not null check (amount > 0),
+  way text not null check (way in ('khqr', 'card')),
+  status text not null default 'pending' check (status in ('pending', 'paid', 'failed', 'expired')),
+  test boolean not null default true,
+  provider_ref text,
+  receipt text,
+  expires_at timestamptz,
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists payments_org on payments (org_id, created_at desc);
+alter table payments enable row level security;
+
 create table if not exists invoices (
   id bigint generated always as identity primary key,
   org_id uuid not null references orgs (id) on delete cascade,
