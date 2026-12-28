@@ -98,6 +98,9 @@ create table if not exists events (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- the event's own sponsor packages, and "deleted" events that sponsors still keep in their history
+alter table events add column if not exists tiers jsonb not null default '[]';   -- [{id, name, price, benefits: [text], source: {page}}]
+alter table events add column if not exists deleted_at timestamptz;
 create index if not exists events_org on events (org_id);
 create index if not exists events_open on events (listed, past, start_date);
 

@@ -30,6 +30,22 @@ class CitedNeed(BaseModel):
     quote: str = ""
 
 
+class CitedPackage(BaseModel):
+    name: str = Field(..., description="The package's name exactly as written, e.g. 'Gold sponsor'.")
+    price: Optional[float] = Field(None, description="Its price in US dollars, or null if the document doesn't state one.")
+    benefits: list[str] = Field(default_factory=list, description="What the sponsor gets in this package, one short phrase each, close to the document's words. If it says 'everything in Silver plus…', list Silver's benefits too.")
+    page: Optional[int] = None
+    quote: str = Field("", description="A short exact quote (under 20 words) that names this package.")
+
+
+class CitedIdea(BaseModel):
+    section: str = Field(..., description="event (about the event), who (about who comes), need (something it needs) or give (something sponsors get)")
+    title: str = Field(..., description="What it's about, in 1-5 plain words, e.g. 'Prizes', 'Partner schools', 'Livestream viewers'.")
+    value: str = Field("", description="The answer in a few words, using only facts in the document.")
+    page: Optional[int] = None
+    quote: str = Field("", description="A short exact quote (under 20 words) from that page that shows it.")
+
+
 class EventExtraction(BaseModel):
     is_event_proposal: bool = Field(..., description="True only if the document describes an event looking for sponsors or support.")
     document_kind: str = Field("", description="If not a proposal, what it looks like instead: a CV, an invoice, a contract, a menu...")
@@ -46,6 +62,8 @@ class EventExtraction(BaseModel):
     description: Cited = Field(..., description="2–3 plain sentences describing the event for sponsors, using only facts in the document.")
     needs: list[CitedNeed] = Field(default_factory=list, description="Up to 6 things the event needs from sponsors.")
     offers: list[str] = Field(default_factory=list, description="What sponsors get in return, as short phrases (e.g. 'Logo on the backdrop').")
+    packages: list[CitedPackage] = Field(default_factory=list, description="The sponsorship packages, tiers or levels the document offers (Gold, Silver, Title sponsor…), most expensive first, up to 5. Empty if it has none: never make one up.")
+    ideas: list[CitedIdea] = Field(default_factory=list, description="Up to 8 other facts in the document that would help a sponsor decide and that aren't in any answer above. Empty if there are none.")
 
 
 class PolicyGive(BaseModel):
@@ -125,7 +143,7 @@ class TierDraft(BaseModel):
 
 
 class TiersDraft(BaseModel):
-    tiers: list[TierDraft] = Field(..., description="1 to 3 tiers. Exactly one is main (the ask); others are cheaper choices.")
+    tiers: list[TierDraft] = Field(..., description="1 to 3 tiers, or one for each of the event's own packages when it has them. Exactly one is main (the ask); others are cheaper choices.")
     reason: str = Field(..., description="Two plain sentences: why this package, citing the proposal page if you can.")
 
 

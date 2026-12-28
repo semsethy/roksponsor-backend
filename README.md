@@ -115,8 +115,8 @@ Errors are always `{"error": "plain message"}`. The frontend calls these as `/ap
 | | |
 |---|---|
 | Session and org | `GET/PATCH /v1/me` · `POST /v1/onboarding` · `PATCH /v1/org` · `GET /v1/orgs/{id}` |
-| Events and listings | `GET /v1/events/mine`, `/open`, `/{id}` · `POST /v1/events` · `GET /v1/listings`, `/mine`, `/{id}` · `PUT /v1/listings/mine` |
-| Requests | `GET /v1/requests`, `/{id}`, `/find` · `POST /v1/requests` · `POST /v1/requests/{id}/open · talk · agree · undo-agree · report · decline · withdraw` |
+| Events and listings | `GET /v1/events/mine`, `/open`, `/{id}` · `POST /v1/events` · `DELETE /v1/events/{id}` (refused while a request is open or agreed) · `GET /v1/listings`, `/mine`, `/{id}` · `PUT /v1/listings/mine` |
+| Requests | `GET /v1/requests`, `/{id}`, `/find` · `POST /v1/requests` · `POST /v1/requests/{id}/open · talk · agree · undo-agree · report · decline · reopen · withdraw` (`reopen` undoes "Not a fit" for 7 days) |
 | Drafts, invites | `GET/PUT/DELETE /v1/drafts/{event}/{listing}` · `GET /v1/drafts` · `GET/POST /v1/invites` |
 | Money | `GET /v1/wallet` · `POST /v1/wallet/buy` · `GET /v1/billing` · `POST /v1/billing/plan` · `GET/PUT /v1/budget` |
 | Agents | `GET /v1/suggestions` · `POST /v1/suggestions/{id}` · `GET /v1/approvals` · `POST /v1/approvals/{id}/approve · dismiss` |
