@@ -1,6 +1,6 @@
 """LangGraph: the sponsor's listing.
 
-draft from policy:      load ──► read (AI, typed) ──► verify (code) ──► END
+draft from policy:      load ──► read (AI, typed) ──► verify (code) ──► END   (a policy file, or the sponsor's own words)
 interpret requirement:  code first ("500+ guests" never needs AI) ──► AI only for the rest ──► verify (code)
 suggest criteria:       AI ──► code makes the weights whole numbers that total exactly 100
 """
@@ -18,12 +18,18 @@ from ..schemas import CriteriaDraft, Criterion, PolicyDraft, RequirementReading
 class State(TypedDict, total=False):
     data: Any
     file_path: str
+    text: str
     pages: list[dict]
     draft: PolicyDraft
     result: dict
 
 
 async def load(s: State) -> State:
+    if not s.get("file_path"):                      # described in the sponsor's own words
+        t = str(s.get("text") or "").strip()
+        if len(t) <= 15:
+            return {"result": {"status": "rejected", "reason": "Write a few more words about what you give.", "pages": None}}
+        return {"pages": [{"n": 1, "text": t[:12000]}]}
     kind = documents.kind_of(s["file_path"])
     raw = await s["data"].download(s["file_path"])
     pages = documents.extract_pages(raw, kind)
@@ -52,6 +58,8 @@ async def verify(s: State) -> State:
     all_text = "\n".join(p["text"] for p in pages)
     if not d.is_sponsorship_policy and not re.search(r"sponsor|partner|support|events?", all_text, re.I):
         what = (d.document_kind or "").strip()
+        if not s.get("file_path"):
+            return {"result": {"status": "rejected", "pages": None, "reason": "We couldn't find what you give or what you want back in that. Add a sentence about each."}}
         return {"result": {"status": "rejected", "pages": len(pages),
                            "reason": f"This looks like {what or 'something else'}, not a sponsorship policy: we couldn't find what you give or what you want back."}}
     gives = []
@@ -87,7 +95,10 @@ async def verify(s: State) -> State:
             reqs.append(item)
     tiers = [{"name": t.name.strip()[:40], "total": round(t.total), "summary": t.summary.strip()[:120]} for t in d.tiers[:3]
              if t.name.strip() and t.total > 0 and not rules.invents_numbers(str(round(t.total)), [all_text])]
-    return {"result": {"status": "valid", "pages": len(pages), "title": d.title.strip()[:70], "gives": gives, "wantsBack": wants, "requirements": reqs, "tiers": tiers}}
+    if not s.get("file_path"):                      # words have no pages to point at
+        for x in (*gives, *wants, *reqs):
+            x["sourcePage"] = None
+    return {"result": {"status": "valid", "pages": len(pages) if s.get("file_path") else None, "title": d.title.strip()[:70], "gives": gives, "wantsBack": wants, "requirements": reqs, "tiers": tiers}}
 
 
 def _after_load(s: State) -> str:
@@ -106,8 +117,8 @@ def build():
 graph = build()
 
 
-async def draft_from_policy(data, file_path: str) -> dict:
-    return (await graph.ainvoke({"data": data, "file_path": file_path}))["result"]
+async def draft_from_policy(data, file_path: str = "", text: str = "") -> dict:
+    return (await graph.ainvoke({"data": data, "file_path": file_path, "text": text}))["result"]
 
 
 # ---------- small ones ----------

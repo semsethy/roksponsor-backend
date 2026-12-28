@@ -286,6 +286,53 @@ def test_proactive_matching_suggests_both_sides(api):
     assert api.sql("select count(*) as n from embeddings")[0]["n"] > 0
 
 
+def test_only_asked_sponsors_open_the_proposal(api):
+    s, h = ids(api), api.sign_in(SOKHA)
+    up = api.post("/v1/files", headers=h, files={"file": ("Deck.pdf", b"%PDF-1.4 deck", "application/pdf")}, data={"kind": "proposals"}).json()
+    ev = next(e for e in api.get("/v1/events/mine", headers=h).json() if e["id"] == s["myh"])
+    save = lambda **k: api.post("/v1/events", headers=h, json={"id": ev["id"], "name": ev["name"], "start": ev["start_date"], "end": ev["end_date"], **{x: ev[x] for x in (  # noqa: E731
+        "type", "city", "venue", "guests", "audience", "age", "description", "needs", "offers", "tiers", "cover", "fields", "extra", "proposal")}, "guestsLast": ev["guests_last"], **k})
+    link = f"/v1/events/{ev['id']}/proposal"
+    try:
+        assert save(proposal={"name": "Deck.pdf", "path": up["path"]}).status_code == 200
+        for who in (SOKHA, GRAB):                                                     # the owner, and a sponsor they asked
+            got = api.get(link, headers=api.sign_in(who)).json()
+            assert got["name"] == "Deck.pdf"
+            f = api.get(got["url"].removeprefix("/api"))
+            assert f.content == b"%PDF-1.4 deck" and f.headers["content-type"] == "application/pdf"
+        assert api.get(link, headers=api.sign_in(DARA)).status_code == 404            # another organizer
+        assert api.get(link).status_code == 401                                       # not signed in
+        other = api.sql("select id::text as id from orgs where name = 'Grab Cambodia'")[0]["id"]
+        for bad in (f"{other}/policies/secret.pdf", up["path"].split("/")[0] + "/../" + other + "/x.pdf"):
+            save(proposal={"name": "x", "path": bad})                                 # a path to someone else's file never opens
+            assert api.get(link, headers=h).status_code == 403
+        save(proposal={"name": "Old.pdf"})
+        assert "isn't on RokSponsor" in api.get(link, headers=h).json()["error"]
+        # their own cover photo: a small JPG or PNG
+        assert save(cover="data:image/jpeg;base64,AAAA").json()["cover"] == "data:image/jpeg;base64,AAAA"
+        assert save(cover="data:text/html;base64,AAAA").status_code == 400
+        assert save(cover="data:image/png;base64," + "A" * 400_001).status_code == 400
+    finally:
+        assert save().status_code == 200
+
+
+def test_live_proposal_link_is_signed_for_ten_minutes(monkeypatch):
+    import asyncio
+    import dataclasses
+
+    from app import data
+    seen = {}
+
+    async def post(self, url, headers=None, json=None):
+        seen.update(url=url, headers=headers, json=json)
+        return data.httpx.Response(200, json={"signedURL": "/object/sign/files/o1/proposals/a%20b.pdf?token=t"})
+    monkeypatch.setattr(data, "settings", dataclasses.replace(data.settings, supabase_url="https://x.supabase.co", supabase_service_role_key="sb_test"))
+    monkeypatch.setattr(data.httpx.AsyncClient, "post", post)
+    url = asyncio.run(data.open_link("o1", "o1/proposals/a b.pdf"))
+    assert url == "https://x.supabase.co/storage/v1/object/sign/files/o1/proposals/a%20b.pdf?token=t"
+    assert seen["url"].endswith("/object/sign/files/o1/proposals/a%20b.pdf") and seen["json"] == {"expiresIn": 600}
+
+
 def test_saving_an_event_queues_matching(api):
     s = ids(api)
     h = api.sign_in(SOKHA)

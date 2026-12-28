@@ -9,6 +9,7 @@ from datetime import date
 
 from .. import db, jobs, rules
 from ..auth import Me
+from ..data import open_link
 from .common import activity, fail, need
 from .requests import known_telegram, save_telegram, transition
 
@@ -38,6 +39,19 @@ async def get_event(me: Me | None, event_id: str) -> dict | None:
     if not r:
         return None
     return r["row"] if me else visitor_event(r["row"])
+
+
+async def proposal_link(me: Me, event_id: str) -> dict:
+    """The proposal file, for the organizer who owns the event and for sponsors they asked."""
+    e = await db.one("""select e.org_id, e.proposal from events e where e.id = %(id)s and (e.org_id = %(v)s or exists
+                          (select 1 from requests q where q.event_id = e.id and q.sponsor_org_id = %(v)s and q.status <> 'withdrawn'))""",
+                     {"id": event_id, "v": me.org_id})
+    if not e:
+        fail("Only sponsors who were asked can open this proposal.", 404)
+    p = e["proposal"] or {}
+    if not p.get("path"):
+        fail("This proposal's file isn't on RokSponsor. Ask the organizer to send it to you.", 404)
+    return {"url": await open_link(str(e["org_id"]), p["path"]), "name": p.get("name") or "Proposal"}
 
 
 # ---------- what someone who isn't signed in sees ("Look around first") ----------
@@ -114,6 +128,8 @@ async def save_event(me: Me, ev: dict) -> dict:
            "age": ev.get("age") or None, "cover": ev.get("cover") or None, "needs": db.J(ev.get("needs") or []), "offers": db.J(ev.get("offers") or []),
            "proposal": db.J(ev.get("proposal")) if ev.get("proposal") else None, "fields": db.J(ev.get("fields") or {}),
            "extra": db.J(ev.get("extra") or []), "photos": db.J(ev.get("photos") or []), "listed": ev.get("listed") is not False}
+    if str(row["cover"] or "").startswith("data:") and not (row["cover"].startswith(("data:image/png;base64,", "data:image/jpeg;base64,")) and len(row["cover"]) <= 400_000):
+        fail("That photo can't be used. Choose a smaller JPG or PNG.")
     if "tiers" in ev:   # a page that doesn't know about packages (an old open tab) must not wipe them
         row["tiers"] = db.J(rules.clean_packages(ev["tiers"], ev.get("currency")))
     if "packageNote" in ev:
