@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Protocol
+from urllib.parse import quote
 
 import pathlib
 
@@ -157,6 +158,22 @@ async def download(org_id: str, path: str) -> bytes:
     if len(r.content) > settings.max_file_mb * 1_000_000:
         raise HTTPException(413, f"The file is over {settings.max_file_mb} MB.")
     return r.content
+
+
+async def open_link(org_id: str, path: str) -> str:
+    """A link that opens one file from the org's folder for 10 minutes. Whoever calls this has checked that the person may
+    see the file; the folder check here stops a saved path from pointing at another organization's files."""
+    path = quote(_clean_path(org_id, path))
+    if settings.dev_auth and not settings.supabase_service_role_key:
+        return f"/api/v1/files/{path}"
+    async with httpx.AsyncClient(timeout=20) as c:
+        r = await c.post(f"{settings.supabase_url}/storage/v1/object/sign/{settings.storage_bucket}/{path}",
+                         headers=service_headers(), json={"expiresIn": 600})
+    if r.status_code in (400, 404):
+        raise HTTPException(404, "That file isn't there any more. Ask the organizer for it.")
+    if r.status_code >= 400:
+        raise HTTPException(502, "Couldn't open the file. Try again in a minute.")
+    return f"{settings.supabase_url}/storage/v1{r.json()['signedURL']}"
 
 
 def save_local(org_id: str, path: str, content: bytes) -> str:

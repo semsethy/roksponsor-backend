@@ -212,6 +212,11 @@ class FileBody(BaseModel):
     file_path: str
 
 
+class PolicyBody(BaseModel):          # a policy file, or a description in the sponsor's own words
+    file_path: str = ""
+    text: str = ""
+
+
 class TextBody(BaseModel):
     text: str = ""
 

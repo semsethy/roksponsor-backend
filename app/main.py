@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import mimetypes
 import time
 from contextlib import asynccontextmanager
 
 from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import db, worker
@@ -27,9 +28,9 @@ from .agents import followup, screening
 from .ai import gateway
 from .auth import Me, User, current_me, current_user, me_for, optional_me
 from .config import settings
-from .data import DbData, save_local
+from .data import DbData, download, save_local
 from .graphs import listing, match, proposal, request as req
-from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody, PairBody, ReportBody, RequestBody, TextBody)
+from .schemas import (EventBody, FileBody, ListingBody, NoteBody, ObjectiveBody, PairBody, PolicyBody, ReportBody, RequestBody, TextBody)
 from .services import accounts, catalog, money, offers, payments, requests
 from .services.common import fail
 
@@ -252,6 +253,14 @@ async def upload_dev(file: UploadFile = File(...), kind: str = Form("files"), me
     return {"path": path, "name": file.filename, "size": len(content)}
 
 
+@app.get("/v1/files/{path:path}")
+async def open_dev(path: str):
+    """Local development only: opens a file kept on this computer (live sites use a Supabase Storage link)."""
+    if not settings.dev_auth or settings.supabase_service_role_key:
+        fail("That file wasn't found.", 404)
+    return Response(await download(path.split("/")[0], path), media_type=mimetypes.guess_type(path)[0] or "application/octet-stream")
+
+
 # ---------- events and listings ----------
 @app.get("/v1/events/mine")
 async def my_events(me: Me = Depends(current_me)):
@@ -271,6 +280,12 @@ async def get_event(event_id: str, me: Me | None = Depends(optional_me)):
     if ev is None and me is None:
         raise HTTPException(404, "That event wasn't found.")
     return ev
+
+
+@app.get("/v1/events/{event_id}/proposal")
+async def open_proposal(event_id: str, me: Me = Depends(current_me)):
+    """A link to the proposal file that works for 10 minutes: the owner and sponsors they asked."""
+    return await catalog.proposal_link(me, event_id)
 
 
 @app.post("/v1/events")
@@ -565,9 +580,11 @@ async def draft_report(body: ReportBody, me: Me = Depends(current_me), data=Depe
 
 # ---------- AI: sponsor ----------
 @app.post("/v1/listings/draft-from-policy")
-async def draft_from_policy(body: FileBody, me: Me = Depends(current_me), data=Depends(data_for)):
+async def draft_from_policy(body: PolicyBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    if bool(body.file_path.strip()) == bool(body.text.strip()):
+        fail("Send a policy file or a description, one of the two.", 422)
     with tagged(me):
-        return await listing.draft_from_policy(data, body.file_path)
+        return await listing.draft_from_policy(data, body.file_path.strip(), body.text)
 
 
 @app.post("/v1/listings/interpret-requirement")

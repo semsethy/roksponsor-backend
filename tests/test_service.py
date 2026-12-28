@@ -148,6 +148,29 @@ def test_policy_draft_cleaned(client):
     assert out["tiers"] == []  # $2,100 isn't stated in this policy
 
 
+def test_policy_draft_from_words(client):
+    words = ("We give ride codes, 30% off, up to $1.50 each, max 1000 codes, and some cash. In return we want a pick-up zone at the entrance. "
+             "We support events in Phnom Penh or Siem Reap with at least 500 guests.")
+    out = client.post("/v1/listings/draft-from-policy", json={"text": words}).json()
+    assert out["status"] == "valid" and out["pages"] is None
+    codes, cash = (next(g for g in out["gives"] if g["label"] == n) for n in ("Ride codes", "Cash"))
+    assert codes["max"] == 1500 and cash["max"] == 0                                            # $77,777 isn't in the words
+    assert all(x["sourcePage"] is None for x in out["gives"] + out["wantsBack"] + out["requirements"])   # words have no pages
+
+
+def test_policy_draft_needs_one_input(client):
+    post = lambda body: client.post("/v1/listings/draft-from-policy", json=body)  # noqa: E731
+    assert post({}).status_code == 422 and post({"file_path": "o-grab/policy.pdf", "text": "We give ride codes to events."}).status_code == 422
+    assert post({"text": "we give"}).json()["status"] == "rejected"
+
+
+def test_policy_draft_words_about_something_else(client):
+    from app import llm
+    llm.set_fake(lambda schema, task, context: {"is_sponsorship_policy": False, "document_kind": "a recipe"})
+    out = client.post("/v1/listings/draft-from-policy", json={"text": "Boil the noodles for four minutes, then add the lime."}).json()
+    assert out["status"] == "rejected" and "what you give" in out["reason"]
+
+
 def test_interpret_requirement_code_first(client, fake_model):
     out = client.post("/v1/listings/interpret-requirement", json={"text": "300+ guests"}).json()
     assert out["rule"] == {"kind": "minGuests", "value": 300} and "RequirementReading" not in fake_model
