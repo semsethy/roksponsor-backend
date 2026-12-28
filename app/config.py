@@ -35,6 +35,9 @@ class Settings:
     dev_jwt_secret: str = field(default_factory=lambda: _env("DEV_JWT_SECRET", "dev-only-secret-change-me-0123456789"))
     files_dir: str = field(default_factory=lambda: _env("FILES_DIR", "/tmp/roksponsor-files"))
 
+    # rough exchange rates for packages priced in other currencies, e.g. "SGD=1.35,THB=34" (see rules.USD_RATES)
+    fx_rates: str = field(default_factory=lambda: _env("FX_RATES"))
+
     # model gateway: which model does which task (see app/ai/gateway.py)
     gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY") or _env("GOOGLE_API_KEY"))
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))

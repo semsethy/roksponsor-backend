@@ -21,7 +21,15 @@ CATEGORIES = ["cash", "products", "promo", "services", "other"]
 RULE_KINDS = ["city", "minGuests", "notice", "need", "maxTotal", "wantsMost"]
 REQ_TYPES = ["rule", "yes_no", "number", "choice", "text"]
 RATING_TEXT = ["No evidence", "Weak", "Some", "Good", "Strong"]
-MAX_TIERS = 5            # packages on an event, and in a request
+MAX_TIERS = 10           # packages on an event, and in a request
+MAX_BENEFITS = 40        # benefits in one package
+# What one US dollar buys, roughly. Only used to compare a package with a sponsor's budget (which is in dollars) and to
+# show "about $…" next to a price in another currency; the organizer's own price and currency are always what's shown.
+# Change them with the FX_RATES setting (for example "SGD=1.35,THB=34").
+USD_RATES = {"USD": 1.0, "KHR": 4020.0, "SGD": 1.35, "THB": 34.0, "VND": 26000.0, "MYR": 4.3, "IDR": 16500.0, "PHP": 58.0,
+             "LAK": 21800.0, "MMK": 2100.0, "EUR": 0.86, "GBP": 0.75, "JPY": 155.0, "KRW": 1450.0, "CNY": 7.15, "HKD": 7.8,
+             "TWD": 31.0, "INR": 88.0, "AUD": 1.52, "NZD": 1.72, "CAD": 1.38}
+CURRENCY_SIGNS = {"$": "USD", "US$": "USD", "S$": "SGD", "៛": "KHR", "฿": "THB", "€": "EUR", "£": "GBP", "¥": "JPY", "₩": "KRW", "₫": "VND", "RM": "MYR", "Rp": "IDR", "₱": "PHP", "A$": "AUD"}
 SUGGESTED_TIERS = 3      # how many AI may make up when the event has no packages of its own
 
 
@@ -36,6 +44,51 @@ def num(v: Any) -> float:
 
 def money(n: Any) -> str:
     return "$" + f"{round(num(n)):,}"
+
+
+def rates() -> dict:
+    out = dict(USD_RATES)
+    try:
+        from .config import settings
+        for part in str(getattr(settings, "fx_rates", "") or "").split(","):
+            k, _, v = part.partition("=")
+            if k.strip().upper() and num(v) > 0:
+                out[k.strip().upper()] = num(v)
+    except Exception:  # a bad setting must never break pricing
+        pass
+    return out
+
+
+def currency_code(v: Any, default: str = "USD") -> str:
+    """'SGD', 'sgd', 'S$', 'Singapore dollars'... as a 3-letter code; anything else stays as the organizer wrote it
+    (3 letters, upper case) so a currency we don't know is still shown, just not compared with a budget."""
+    t = str(v or "").strip()
+    if not t:
+        return default
+    if t in CURRENCY_SIGNS:
+        return CURRENCY_SIGNS[t]
+    words = {"dollar": "USD", "riel": "KHR", "singapore": "SGD", "baht": "THB", "dong": "VND", "ringgit": "MYR", "rupiah": "IDR",
+             "peso": "PHP", "kip": "LAK", "kyat": "MMK", "euro": "EUR", "pound": "GBP", "yen": "JPY", "won": "KRW", "yuan": "CNY", "rmb": "CNY"}
+    low = t.lower()
+    for w, code in sorted(words.items(), key=lambda x: -len(x[0])):
+        if w in low and not (w == "dollar" and "singapore" in low):
+            return code
+    code = re.sub(r"[^A-Za-z]", "", t).upper()[:3]
+    return code if len(code) == 3 else default
+
+
+def to_usd(amount: Any, currency: str | None) -> float | None:
+    """The amount in US dollars, or None when we don't know the currency's rate."""
+    r = rates().get(currency_code(currency))
+    return round(num(amount) / r, 2) if r else None
+
+
+def money_in(amount: Any, currency: str | None) -> str:
+    cur = currency_code(currency)
+    if cur == "USD":
+        return money(amount)
+    n = num(amount)
+    return f"{cur} {round(n):,}" if n >= 1 or n == 0 else f"{cur} {n:,.2f}"
 
 
 def intfmt(n: Any) -> str:
@@ -370,8 +423,34 @@ def enforce_tiers(raw_tiers: list[dict], listing: dict, event: dict) -> list[dic
     return tiers
 
 
-def clean_packages(raw: Any) -> list[dict]:
-    """The organizer's own packages, as stored on the event: a name, an optional price, and what the sponsor gets."""
+def clean_benefit(b: Any) -> dict | None:
+    """One thing a package gives: what it is, an optional detail for this package ("Large", "5 seconds", "2 days") and
+    an optional heading it sits under ("Phase II: Battle Zone"). Older events stored plain text."""
+    if isinstance(b, str):
+        b = {"label": b}
+    if not isinstance(b, dict):
+        return None
+    label = re.sub(r"^[-•*·▪✓✔]\s*", "", str(b.get("label") or "").strip())[:160]
+    if not label:
+        return None
+    detail = str(b.get("detail") or "").strip()[:60]
+    group = str(b.get("group") or "").strip().rstrip(":")[:80]
+    if detail.lower() in ("yes", "y", "✓", "✔", "x", "included", "true"):
+        detail = ""
+    return {"label": label, **({"detail": detail} if detail else {}), **({"group": group} if group else {})}
+
+
+def benefit_text(b: Any) -> str:
+    """A benefit as one line: 'Logo on recap videos (Large)'."""
+    c = clean_benefit(b)
+    return "" if not c else c["label"] + (f" ({c['detail']})" if c.get("detail") else "")
+
+
+def clean_packages(raw: Any, currency: str | None = None) -> list[dict]:
+    """The organizer's own packages, as stored on the event. Every deck is different, so each package can have:
+    a price in any currency (or none: in-kind, or "price on request"), how many sponsors can take it (places; none = no
+    limit), whether it's an add-on bought on top of another package, and what the sponsor gets, each with an optional
+    detail and heading."""
     out, ids = [], set()
     for i, t in enumerate(raw if isinstance(raw, list) else []):
         if not isinstance(t, dict) or not str(t.get("name") or "").strip():
@@ -381,11 +460,27 @@ def clean_packages(raw: Any) -> list[dict]:
         while pid in ids:
             pid += "x"
         ids.add(pid)
-        benefits = list(dict.fromkeys(str(b).strip()[:160] for b in (t.get("benefits") or []) if str(b or "").strip()))[:15]
+        benefits, seen = [], set()
+        for b in t.get("benefits") or []:
+            c = clean_benefit(b)
+            key = c and (c["label"].lower(), c.get("group", "").lower())
+            if c and key not in seen:
+                seen.add(key)
+                benefits.append(c)
+        places = int(num(t.get("places"))) if num(t.get("places")) >= 1 else None
+        kind = "in_kind" if t.get("kind") == "in_kind" else "cash"
         page = t["source"].get("page") if isinstance(t.get("source"), dict) else None
-        out.append({"id": pid, "name": str(t["name"]).strip()[:60], "price": round(price, 2) if price > 0 else None, "benefits": benefits, **({"ai": True} if t.get("ai") is True else {}),
+        out.append({"id": pid, "name": str(t["name"]).strip()[:60], "price": round(price, 2) if price > 0 else None,
+                    "currency": currency_code(t.get("currency"), currency_code(currency)), "kind": kind, "places": min(places, 999) if places else None,
+                    "addon": t.get("addon") is True, "benefits": benefits[:MAX_BENEFITS],
+                    **({"note": str(t["note"]).strip()[:200]} if str(t.get("note") or "").strip() else {}),
+                    **({"ai": True} if t.get("ai") is True else {}),
                     **({"source": {"page": int(page)}} if isinstance(page, (int, float)) and page else {})})
     return out[:MAX_TIERS]
+
+
+def places_left(p: dict, taken: dict | None) -> int | None:
+    return None if not p.get("places") else max(0, int(p["places"]) - int((taken or {}).get(p["id"], 0)))
 
 
 def _same_thing(a: str, b: str) -> bool:
@@ -397,17 +492,22 @@ def _same_thing(a: str, b: str) -> bool:
     return bool(x and y) and (x <= y or (len(y) > 1 and y <= x))
 
 
-def tiers_from_packages(packages: list[dict], raw_tiers: list[dict], listing: dict, event: dict) -> list[dict]:
+def tiers_from_packages(packages: list[dict], raw_tiers: list[dict], listing: dict, event: dict, taken: dict | None = None) -> list[dict]:
     """The event's own packages as an ask to one sponsor. Names, prices and benefits are the organizer's, word for word.
     The model only chooses which of the sponsor's gives pay for each one, and code keeps those within the give's limits
-    and adds up to the package's price: what the gives don't cover stays as an open line, so the total is never invented."""
+    and adds up to the package's price: what the gives don't cover stays as an open line, so the total is never invented.
+    A price in another currency is compared in dollars at an approximate rate; packages with no places left are left out."""
     by_name = {str(t.get("name") or "").strip().lower(): t for t in raw_tiers}
     wants = [w for w in listing.get("wants") or [] if w.get("id")]
     out = []
     for p in packages[:MAX_TIERS]:
+        left_places = places_left(p, taken)
+        if left_places == 0:
+            continue
         raw = by_name.get(p["name"].lower())
         safe = enforce_tiers([{**raw, "main": True}], {**listing, "requirements": []}, event) if raw else []
-        items, left = [], num(p.get("price"))
+        usd = to_usd(p.get("price"), p.get("currency")) if p.get("price") else None
+        items, left = [], num(usd)
         priced = left > 0
         for it in safe[0]["items"] if safe else []:
             it = dict(it)
@@ -424,18 +524,26 @@ def tiers_from_packages(packages: list[dict], raw_tiers: list[dict], listing: di
         if priced and round(left) > 0:
             items.append({"giveId": None, "label": f"{p['name']} package" if not items else f"The rest of the {p['name']} package", "value": round(left), "own": True})
         elif not items:
-            items.append({"giveId": None, "label": f"{p['name']} package", "value": 0, "own": True})
+            items.append({"giveId": None, "label": f"{p['name']} package" + (" (in kind)" if p.get("kind") == "in_kind" else ""), "value": 0, "own": True})
         returns, used = [], set()
         for b in p.get("benefits") or []:
-            w = next((w for w in wants if w["id"] not in used and _same_thing(w.get("label"), b)), None)
+            b = clean_benefit(b)
+            if not b:
+                continue
+            w = next((w for w in wants if w["id"] not in used and _same_thing(w.get("label"), b["label"])), None)
             if w:
                 used.add(w["id"])
-            returns.append({"wantId": w["id"] if w else None, "label": b, "qty": 1, **({} if w else {"own": True})})
-        out.append({"id": p["id"], "name": p["name"], "main": False, "price": p.get("price"), "items": items, "returns": returns})
+            returns.append({"wantId": w["id"] if w else None, "label": b["label"], "qty": 1, **({"detail": b["detail"]} if b.get("detail") else {}),
+                            **({"group": b["group"]} if b.get("group") else {}), **({} if w else {"own": True})})
+        out.append({"id": p["id"], "name": p["name"], "main": False, "price": p.get("price"), "currency": p.get("currency") or "USD",
+                    **({"priceUsd": usd} if usd is not None and (p.get("currency") or "USD") != "USD" else {}),
+                    "kind": p.get("kind") or "cash", "places": p.get("places"), "placesLeft": left_places, "addon": bool(p.get("addon")),
+                    **({"note": p["note"]} if p.get("note") else {}), "items": items, "returns": returns})
     if out:
         limit = next((num(r["rule"]["value"]) for r in listing.get("requirements") or [] if (r.get("rule") or {}).get("kind") == "maxTotal"), None)
-        fits = [t for t in out if limit is None or tier_total(t) <= limit]
-        (max(fits, key=tier_total) if fits else min(out, key=tier_total))["main"] = True
+        pool = [t for t in out if not t["addon"]] or out
+        fits = [t for t in pool if limit is None or tier_total(t) <= limit]
+        (max(fits, key=tier_total) if fits else min(pool, key=tier_total))["main"] = True
     return out
 
 

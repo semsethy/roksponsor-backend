@@ -52,6 +52,7 @@ Browser ─► roksponsor-frontend (Vercel, static) ── /api/* ──► roks
    | `CRON_SECRET` | any long random string |
    | `DB_POOL_MAX` | `3` |
    | `RESEND_API_KEY`, `MAIL_FROM` | to send emails (see Email below) |
+   | `FX_RATES` | optional: rough exchange rates for packages priced in other currencies, e.g. `SGD=1.35,THB=34` (built-in rates are used otherwise) |
 
 4. Deploy, then open `https://<backend>.vercel.app/health`. It should show `"ok": true` and `"database": true`. If `database` is false, check `DATABASE_URL` and redeploy.
 5. **Copy the backend address.** The frontend repo needs it in its `vercel.json`.

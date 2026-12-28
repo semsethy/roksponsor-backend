@@ -10,13 +10,18 @@ from fastapi import HTTPException
 
 from .config import settings
 
-KINDS = {"pdf": "pdf", "pptx": "pptx", "docx": "docx", "txt": "txt", "md": "txt"}
+KINDS = {"pdf": "pdf", "pptx": "pptx", "docx": "docx", "txt": "txt", "md": "txt", "png": "image", "jpg": "image", "jpeg": "image", "webp": "image"}
+MIME = {"pdf": "application/pdf", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}
+
+
+def mime_of(path: str) -> str:
+    return MIME.get(path.rsplit(".", 1)[-1].lower() if "." in path else "", "application/octet-stream")
 
 
 def kind_of(path: str) -> str:
     ext = path.rsplit(".", 1)[-1].lower() if "." in path else ""
     if ext not in KINDS:
-        raise HTTPException(415, "We can read PDF, PowerPoint (.pptx) and Word (.docx) files. Save the file in one of those and try again.")
+        raise HTTPException(415, "We can read PDF, PowerPoint (.pptx) and Word (.docx) files, and photos or screenshots (PNG, JPG). Save the file in one of those and try again.")
     return KINDS[ext]
 
 
@@ -42,7 +47,9 @@ def _chunk(text: str, size: int = 3000) -> list[str]:
 def extract_pages(data: bytes, kind: str) -> list[dict]:
     """[{n, text}] with n starting at 1. Pages with no text keep empty text (the caller decides on OCR)."""
     try:
-        if kind == "pdf":
+        if kind == "image":
+            texts = [""]          # read by the model (llm.ocr_file)
+        elif kind == "pdf":
             from pypdf import PdfReader
             reader = PdfReader(io.BytesIO(data))
             texts = [(pg.extract_text() or "") for pg in reader.pages[: settings.max_pages]]

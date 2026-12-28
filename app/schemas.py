@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ---------- model outputs ----------
@@ -30,12 +30,33 @@ class CitedNeed(BaseModel):
     quote: str = ""
 
 
+class PackageBenefit(BaseModel):
+    label: str = Field(..., description="What the sponsor gets, close to the document's words, e.g. 'Logo on recap videos'. No size or amount here.")
+    detail: str = Field("", description="This package's size, amount or level of it, if the document gives one: 'Large', 'Small', '5 seconds', '2 days', '4 passes'. Empty for a plain yes or tick.")
+    group: str = Field("", description="The heading this benefit sits under in the document, if any: 'Phase II: Battle Zone', 'Post event', 'Miscellaneous'. Empty if none.")
+
+
 class CitedPackage(BaseModel):
     name: str = Field(..., description="The package's name exactly as written, e.g. 'Gold sponsor'.")
-    price: Optional[float] = Field(None, description="Its price in US dollars, or null if the document doesn't state one.")
-    benefits: list[str] = Field(default_factory=list, description="What the sponsor gets in this package, one short phrase each, close to the document's words. If it says 'everything in Silver plus…', list Silver's benefits too.")
+    price: Optional[float] = Field(None, description="Its price as a plain number in the document's own currency (15000 for 'SGD 15,000'). Null if none is stated (in-kind, free, 'on request').")
+    currency: str = Field("", description="The 3-letter currency code of the price: USD for '$' or 'USD', SGD for 'S$' or 'SGD', KHR for riel, THB, EUR... Empty if there's no price.")
+    places: Optional[int] = Field(None, description="How many sponsors can take this package ('3 places', 'limit 1', '2 companies max'). Null when unlimited or not stated.")
+    in_kind: bool = Field(False, description="True if the sponsor gives goods or services instead of money (an 'In-kind' package).")
+    addon: bool = Field(False, description="True if it's an extra bought on top of a package, or an activation (a charging station, a coffee cart, a dinner), not a main level.")
+    note: str = Field("", description="A short condition stated for this package only, e.g. 'Subject to venue'. Usually empty.")
+    benefits: list[PackageBenefit] = Field(default_factory=list, description="Everything the sponsor gets in this package. In a comparison table, list a row for this package only when its cell is a tick, YES, or a size or amount; leave out rows marked NO, a cross, a dash or blank. Put the size or amount ('Large', '5 seconds') in detail. If it says 'everything in Silver plus…', list Silver's benefits too.")
     page: Optional[int] = None
     quote: str = Field("", description="A short exact quote (under 20 words) that names this package.")
+
+    @field_validator("benefits", mode="before")
+    @classmethod
+    def _plain_text_benefits(cls, v):   # a model sometimes answers with plain lines
+        return [{"label": b} if isinstance(b, str) else b for b in (v or [])]
+
+
+class PackageTable(BaseModel):
+    packages: list[CitedPackage] = Field(default_factory=list, description="Every sponsorship package, tier, level or add-on in the document, most expensive first, up to 10. Empty if it has none: never make one up.")
+    note: str = Field("", description="A note that applies to all packages, copied short: 'All prices exclude 10% VAT', 'Prices in Singapore dollars'. Empty if none.")
 
 
 class CitedIdea(BaseModel):
@@ -62,7 +83,8 @@ class EventExtraction(BaseModel):
     description: Cited = Field(..., description="2–3 plain sentences describing the event for sponsors, using only facts in the document.")
     needs: list[CitedNeed] = Field(default_factory=list, description="Up to 6 things the event needs from sponsors.")
     offers: list[str] = Field(default_factory=list, description="What sponsors get in return, as short phrases (e.g. 'Logo on the backdrop').")
-    packages: list[CitedPackage] = Field(default_factory=list, description="The sponsorship packages, tiers or levels the document offers (Gold, Silver, Title sponsor…), most expensive first, up to 5. Empty if it has none: never make one up.")
+    packages: list[CitedPackage] = Field(default_factory=list, description="The sponsorship packages, tiers, levels or add-ons the document offers (Gold, Silver, Title sponsor, In-kind…), most expensive first, up to 10. Empty if it has none: never make one up.")
+    package_note: str = Field("", description="A note that applies to all packages, copied short: 'All prices exclude 10% VAT'. Empty if none.")
     ideas: list[CitedIdea] = Field(default_factory=list, description="Up to 8 other facts in the document that would help a sponsor decide and that aren't in any answer above. Empty if there are none.")
 
 

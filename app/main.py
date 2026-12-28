@@ -519,6 +519,12 @@ async def process_proposal(body: FileBody, me: Me = Depends(current_me), data=De
         return await proposal.process_proposal(data, body.file_path)
 
 
+@app.post("/v1/events/read-packages")
+async def read_packages(body: FileBody, me: Me = Depends(current_me), data=Depends(data_for)):
+    with tagged(me):
+        return await proposal.read_packages(data, body.file_path)
+
+
 @app.post("/v1/events/describe")
 async def describe_event(body: TextBody, me: Me = Depends(current_me)):
     with tagged(me):

@@ -47,7 +47,7 @@ def test_packages_come_from_the_file(client):
     assert [x["name"] for x in p] == ["Gold sponsor", "Silver sponsor", "Community partner"]      # Platinum was invented
     assert [x["price"] for x in p] == [1500, None, None]                                         # so was $999
     assert p[0]["source"]["page"] == 3                                                          # the real page, not the model's
-    assert p[0]["benefits"] == ["Logo on the backdrop and banners", "Announcement post"]          # an invented number is dropped
+    assert p[0]["benefits"] == [{"label": "Logo on the backdrop and banners"}, {"label": "Announcement post"}]   # an invented number is dropped
 
 
 def test_ideas_need_real_words_from_the_file(client):
@@ -86,8 +86,9 @@ def test_package_prices_and_benefits_stay_the_organizers():
 
 def test_packages_are_cleaned():
     p = rules.clean_packages([{"name": " Gold ", "price": "$1,000", "benefits": ["a", "a", ""]}, {"name": ""}, "x", *[{"id": "p1", "name": f"P{i}", "price": -5} for i in range(9)]])
-    assert len(p) == 5 and p[0] == {"id": "p1", "name": "Gold", "price": 1000, "benefits": ["a"]} and p[1]["price"] is None
-    assert len({x["id"] for x in p}) == 5 and rules.clean_packages(None) == []
+    assert len(p) == 10 and p[0] == {"id": "p1", "name": "Gold", "price": 1000, "currency": "USD", "kind": "cash", "places": None, "addon": False,
+                                     "benefits": [{"label": "a"}]} and p[1]["price"] is None
+    assert len({x["id"] for x in p}) == 10 and rules.clean_packages(None) == []
 
 
 def test_suggest_uses_the_events_packages(client):
@@ -175,14 +176,14 @@ def test_an_ignored_request_does_not_block_deleting(api):
     assert api.get(f"/v1/requests/{rid}", headers=g).json()["status"] == "withdrawn"
 
 
-def test_five_packages_go_out_and_six_do_not(api):
+def test_ten_packages_go_out_and_eleven_do_not(api):
     h = api.sign_in(SOKHA)
     lid = listing_id(api, "Grab Cambodia")
-    r = ask(api, h, new_event(api, h, "Five")["id"], lid, 5)
-    assert r.status_code == 200 and len(r.json()["tiers"]) == 5 and [t["main"] for t in r.json()["tiers"]].count(True) == 1
-    assert r.json()["items"][0]["value"] == 500                                                   # the highlighted one is the ask
-    r = ask(api, h, new_event(api, h, "Six")["id"], lid, 6)
-    assert r.status_code == 400 and "at most 5" in r.json()["error"]
+    r = ask(api, h, new_event(api, h, "Ten")["id"], lid, 10)
+    assert r.status_code == 200 and len(r.json()["tiers"]) == 10 and [t["main"] for t in r.json()["tiers"]].count(True) == 1
+    assert r.json()["items"][0]["value"] == 1000                                                  # the highlighted one is the ask
+    r = ask(api, h, new_event(api, h, "Eleven")["id"], lid, 11)
+    assert r.status_code == 400 and "at most 10" in r.json()["error"]
 
 
 @pytest.mark.parametrize("days,started,ok", [(6, False, True), (8, False, False), (1, True, False)])
@@ -214,3 +215,93 @@ def test_stopping_a_talk_stays_final(api):
     api.post(f"/v1/requests/{rid}/talk", headers=g, json={"firstMessage": "Hi"})
     assert api.post(f"/v1/requests/{rid}/stop", headers=g, json={"words": "Sorry"}).json()["status"] == "not_a_fit"
     assert api.post(f"/v1/requests/{rid}/reopen", headers=g).status_code == 400
+
+
+# ---------- every organizer's packages look different ----------
+def test_packages_keep_currency_places_details_groups_and_add_ons():
+    p = rules.clean_packages([
+        {"name": "Title", "price": "15,000", "currency": "S$", "places": 1, "benefits": [{"label": "20-minute keynote slot"}]},
+        {"name": "Gold", "price": 20000, "currency": "USD", "places": "3", "benefits": [
+            {"label": "Logo on all printed materials", "detail": "Large", "group": "Phase II: Battle Zone:"},
+            {"label": "Break TVC", "detail": "5 seconds", "group": "Phase II: Battle Zone"},
+            {"label": "Logo on all printed materials", "detail": "YES", "group": "Phase III: Final Zone"}]},
+        {"name": "In-Kind Sponsor", "kind": "in_kind", "places": 0, "benefits": ["✓ Logo on participant's ID card"]},
+        {"name": "Charging station", "price": 5000, "currency": "Singapore dollars", "addon": True}])
+    assert [(x["currency"], x["places"], x["kind"], x["addon"]) for x in p] == [("SGD", 1, "cash", False), ("USD", 3, "cash", False), ("USD", None, "in_kind", False), ("SGD", None, "cash", True)]
+    assert p[1]["benefits"] == [{"label": "Logo on all printed materials", "detail": "Large", "group": "Phase II: Battle Zone"},
+                                {"label": "Break TVC", "detail": "5 seconds", "group": "Phase II: Battle Zone"},
+                                {"label": "Logo on all printed materials", "group": "Phase III: Final Zone"}]   # same row under another heading stays; YES is no detail
+    assert p[2]["benefits"] == [{"label": "Logo on participant's ID card"}] and p[2]["price"] is None
+    assert rules.money_in(15000, "SGD") == "SGD 15,000" and rules.money_in(20000, "USD") == "$20,000" and rules.to_usd(13500, "SGD") == 10000
+    assert rules.benefit_text(p[1]["benefits"][1]) == "Break TVC (5 seconds)"
+
+
+def test_a_full_package_is_not_offered_and_add_ons_are_never_the_ask():
+    p = rules.clean_packages([{"id": "gold", "name": "Gold", "price": 1350, "currency": "SGD", "places": 2},
+                              {"id": "silver", "name": "Silver", "price": 300, "places": 5}, {"id": "lounge", "name": "Lounge", "price": 900, "addon": True}])
+    t = rules.tiers_from_packages(p, [], LISTING, {}, taken={"gold": 2, "silver": 1})
+    assert [x["name"] for x in t] == ["Silver", "Lounge"] and t[0]["placesLeft"] == 4 and t[0]["main"] and t[1]["addon"]
+    t = rules.tiers_from_packages(p, [], LISTING, {}, taken={})
+    gold = t[0]
+    assert gold["price"] == 1350 and gold["currency"] == "SGD" and gold["priceUsd"] == 1000 and rules.tier_total(gold) == 1000   # compared in dollars
+    assert gold["main"]                                                                            # $1,000 fits the sponsor's $1,000 limit
+
+
+TABLE_PAGES = ["ENTITLEMENT GOLD (3 Places) $20,000 SILVER (5 Places) $10,000\nPHASE II: Battle Zone (EP. 5-11)\n"
+               "Logo Placement in all Printed Materials LARGE SMALL\nBreak TVC 5 seconds 3 seconds\nShouting Out by Emcee YES NO\n"
+               "Note: All prices are not included with VAT (10%) yet\nSponsorship packages for the Champion's show, sponsor entitlement"]
+
+
+def test_a_package_table_is_read_from_the_files_layout(client):
+    from app.schemas import PackageTable
+    battle = "PHASE II: Battle Zone (EP. 5-11)"
+    table = {"packages": [
+        {"name": "GOLD", "price": 20000, "currency": "USD", "places": 3, "page": 1, "quote": "GOLD (3 Places) $20,000", "benefits": [
+            {"label": "Logo Placement in all Printed Materials", "detail": "LARGE", "group": battle}, {"label": "Break TVC", "detail": "5 seconds", "group": battle},
+            {"label": "Shouting Out by Emcee", "detail": "YES", "group": battle}, {"label": "Break TVC", "detail": "30 seconds", "group": battle}]},
+        {"name": "SILVER", "price": 10000, "currency": "USD", "places": 5, "page": 1, "quote": "SILVER (5 Places) $10,000", "benefits": [
+            {"label": "Logo Placement in all Printed Materials", "detail": "SMALL", "group": battle}, {"label": "Break TVC", "detail": "3 seconds", "group": battle}]},
+        {"name": "BRONZE", "price": 5000, "currency": "USD", "places": 9, "page": 1, "quote": "BRONZE"}],
+        "note": "All prices are not included with VAT (10%) yet"}
+    use({PackageTable: table})
+    client.state["data"] = FakeData(files={"o-myn/packages.png": b"\x89PNG fake"})
+    from app.schemas import OcrPages
+    use({PackageTable: table, OcrPages: {"pages": TABLE_PAGES}})
+    r = client.post("/v1/events/read-packages", json={"file_path": "o-myn/packages.png"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "valid" and [p["name"] for p in out["packages"]] == ["GOLD", "SILVER"]          # Bronze isn't in the file
+    gold = out["packages"][0]
+    assert (gold["price"], gold["currency"], gold["places"]) == (20000, "USD", 3) and "source" not in gold    # a picture has no pages
+    assert [(b["label"], b.get("detail")) for b in gold["benefits"]] == [("Logo Placement in all Printed Materials", "LARGE"), ("Break TVC", "5 seconds"), ("Shouting Out by Emcee", None)]
+    assert gold["benefits"][0]["group"] == battle and out["packageNote"] == "All prices are not included with VAT (10%) yet"   # "30 seconds" was invented
+
+
+def test_places_fill_up_and_a_full_package_cant_be_agreed(api):
+    h, g = api.sign_in(SOKHA), api.sign_in(GRAB)
+    lid = listing_id(api, "Grab Cambodia")
+    ev = new_event(api, h, "One place", packageNote="Prices exclude 10% VAT",
+                   tiers=[{"id": "title", "name": "Title", "price": 15000, "currency": "SGD", "places": 1, "benefits": [{"label": "Keynote", "detail": "20 minutes"}]},
+                          {"id": "friend", "name": "Friend", "kind": "in_kind", "benefits": ["Logo"]}])
+    assert ev["package_note"] == "Prices exclude 10% VAT" and ev["tiers"][0]["currency"] == "SGD" and ev["taken"] == {}
+
+    def agreed_request():
+        api.sql("delete from requests where event_id = %s and status <> 'agreed'", ev["id"])
+        api.sql("update wallets set fc = 500 where org_id = (select org_id from events where id = %s)", ev["id"])
+        api.put(f"/v1/drafts/{ev['id']}/{lid}", headers=h, json={"draft": {"telegram": "sokha_myn", "tiers": [
+            {"id": "title", "name": "Title", "main": True, "items": [{"label": "Cash", "value": 11111}]}, {"id": "friend", "name": "Friend", "items": [{"label": "Codes", "value": 1}]}]}}).raise_for_status()
+        rid = api.post("/v1/requests", headers=h, json={"eventId": ev["id"], "listingId": lid}).json()["id"]
+        api.post(f"/v1/requests/{rid}/open", headers=g)
+        api.post(f"/v1/requests/{rid}/talk", headers=g, json={"firstMessage": "Hi Sokha, Grab would like to help."})
+        return rid, api.post(f"/v1/requests/{rid}/agree", headers=g, json={"tierId": "title"})
+
+    rid, r = agreed_request()
+    assert r.status_code == 200 and r.json()["agreed"]["tierId"] == "title"
+    assert api.get(f"/v1/events/{ev['id']}", headers=h).json()["taken"] == {"title": 1}
+    api.sql("update requests set status = 'talking', agreed = null where id = %s", rid)     # a second sponsor while the first one stays agreed:
+    api.sql("insert into requests (event_id, listing_id, org_id, sponsor_org_id, status, agreed, tiers, items, returns) "
+            "select r.event_id, l.id, r.org_id, l.org_id, 'agreed', '{\"tierId\": \"title\"}', r.tiers, r.items, r.returns from requests r, listings l "
+            "where r.id = %s and l.id <> r.listing_id limit 1", rid)
+    r = api.post(f"/v1/requests/{rid}/agree", headers=g, json={"tierId": "title"})
+    assert r.status_code == 409 and "Title package is full" in r.json()["error"]
+    assert api.post(f"/v1/requests/{rid}/agree", headers=g, json={"tierId": "friend"}).status_code == 200   # no limit on that one

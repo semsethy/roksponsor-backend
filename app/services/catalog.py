@@ -13,7 +13,10 @@ from .common import activity, fail, need
 from .requests import known_telegram, save_telegram, transition
 
 # what an event looks like to a viewer: the row, its organizer as the viewer may see them
-EVENT = "to_jsonb(e) || jsonb_build_object('org', org_view(e.org_id, %(v)s))"
+# how many sponsors have agreed to each package, for packages with a set number of places: {package id: n}
+TAKEN = """(select coalesce(jsonb_object_agg(t.k, t.n), '{}'::jsonb) from (select q.agreed->>'tierId' as k, count(*) as n from requests q
+            where q.event_id = e.id and q.status = 'agreed' and q.agreed->>'tierId' is not null group by 1) t)"""
+EVENT = "to_jsonb(e) || jsonb_build_object('org', org_view(e.org_id, %(v)s), 'taken', " + TAKEN + ")"
 LISTING = "to_jsonb(l) || jsonb_build_object('org', org_view(l.org_id, %(v)s))"
 
 EVENT_SEEN = """(((e.listed or e.org_id = %(v)s) and e.deleted_at is null) or exists (select 1 from requests q where q.event_id = e.id and q.sponsor_org_id = %(v)s))"""
@@ -40,7 +43,7 @@ async def get_event(me: Me | None, event_id: str) -> dict | None:
 # ---------- what someone who isn't signed in sees ("Look around first") ----------
 # The first 2 of what a sponsor gives and wants back (or an event needs) are open; the rest, every rule and question,
 # past events and the proposal open with a free account. `locked` says how many of each there are, for the closed parts.
-VISITOR_DROP = ("proposal", "fields", "extra", "photos", "criteria", "tiers")
+VISITOR_DROP = ("proposal", "fields", "extra", "photos", "criteria", "tiers", "taken", "package_note")
 
 
 def _wants_first(wants: list) -> list:
@@ -112,7 +115,9 @@ async def save_event(me: Me, ev: dict) -> dict:
            "proposal": db.J(ev.get("proposal")) if ev.get("proposal") else None, "fields": db.J(ev.get("fields") or {}),
            "extra": db.J(ev.get("extra") or []), "photos": db.J(ev.get("photos") or []), "listed": ev.get("listed") is not False}
     if "tiers" in ev:   # a page that doesn't know about packages (an old open tab) must not wipe them
-        row["tiers"] = db.J(rules.clean_packages(ev["tiers"]))
+        row["tiers"] = db.J(rules.clean_packages(ev["tiers"], ev.get("currency")))
+    if "packageNote" in ev:
+        row["package_note"] = str(ev.get("packageNote") or "").strip()[:300] or None
     async with db.tx() as c:
         raw_tg = ev.get("telegram") or await known_telegram(c, me.org_id)
         if not raw_tg:

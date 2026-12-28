@@ -132,16 +132,23 @@ async def ask(schema: Type[T], task: str, context: str = "") -> T:
     raise HTTPException(502, f"The AI couldn't answer just now ({type(last).__name__}). Try again in a moment.")
 
 
-async def ocr_pdf(data: bytes) -> list[str]:
-    """Scanned PDFs: the model reads the page images and returns the text of each page."""
+def _media_model() -> str:
+    return settings.model_smart if provider_of(settings.model_smart) == "gemini" else "gemini-2.5-flash"
+
+
+async def ocr_file(data: bytes, mime: str = "application/pdf") -> list[str]:
+    """Scanned PDFs and photos: the model reads the images and returns the text of each page."""
     from ..schemas import OcrPages
     if _fake is not None:
-        return (await ask(OcrPages, "ocr", "")).pages
-    model = settings.model_smart if provider_of(settings.model_smart) == "gemini" else "gemini-2.5-flash"
+        return (await ask(OcrPages, "ocr", mime)).pages
+    model = _media_model()
     t0 = time.monotonic()
+    what = "picture" if mime.startswith("image/") else "scanned document"
     msg = HumanMessage(content=[
-        {"type": "text", "text": "Transcribe the text of every page of this scanned document, in order. Keep line breaks and bullet points. Return one string per page."},
-        {"type": "media", "mime_type": "application/pdf", "data": base64.b64encode(data).decode()},
+        {"type": "text", "text": f"Transcribe all the text of this {what}, in order. Keep line breaks and bullet points. "
+                                 "For a table, write one row per line with the cells separated by ' | ', starting with the header row. "
+                                 "Write a tick or check mark as 'YES' and a cross as 'NO'. Return one string per page."},
+        {"type": "media", "mime_type": mime, "data": base64.b64encode(data).decode()},
     ])
     try:
         out = await chat_model(model).with_structured_output(OcrPages).ainvoke([SystemMessage(SYSTEM), msg])
@@ -150,6 +157,34 @@ async def ocr_pdf(data: bytes) -> list[str]:
         return pages
     except Exception as e:
         await _log("OcrPages", model, int((time.monotonic() - t0) * 1000), False, str(e), len(data), 0, None)
+        raise
+
+
+async def ocr_pdf(data: bytes) -> list[str]:
+    return await ocr_file(data, "application/pdf")
+
+
+async def ask_file(schema: Type[T], task: str, data: bytes, mime: str) -> T:
+    """A structured answer from the file itself (its layout, not only its text): used for package tables, where
+    columns and ticks get lost when a PDF is turned into text."""
+    if _fake is not None:
+        return await ask(schema, task, f"<file {mime}>")
+    model = _media_model()
+    name = schema.__name__
+    t0 = time.monotonic()
+    msg = HumanMessage(content=[{"type": "text", "text": task}, {"type": "media", "mime_type": mime, "data": base64.b64encode(data).decode()}])
+    try:
+        raw = await chat_model(model).with_structured_output(schema, include_raw=True).ainvoke([SystemMessage(SYSTEM), msg])
+        parsed = raw.get("parsed") if isinstance(raw, dict) else raw
+        if parsed is None:
+            raise ValueError("no parsed answer")
+        out = parsed if isinstance(parsed, schema) else schema.model_validate(parsed)
+        await _log(name, model, int((time.monotonic() - t0) * 1000), True, None, len(data), len(out.model_dump_json()), None)
+        return out
+    except HTTPException:
+        raise
+    except Exception as e:
+        await _log(name, model, int((time.monotonic() - t0) * 1000), False, f"{type(e).__name__}: {e}", len(data), 0, None)
         raise
 
 

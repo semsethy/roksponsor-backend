@@ -126,6 +126,12 @@ async def transition(c: AsyncConnection, request_id: str, to: str, *, side: str,
         t = next((x for x in tiers if x.get("id") == patch.get("tierId")), None) or next((x for x in tiers if x.get("main")), None) \
             or {"id": "t-main", "name": "Your ask", "items": r["items"], "returns": r["returns"]}
         total = sum(float(i.get("value") or 0) for i in (t.get("items") or []))
+        pk = next((p for p in (await db.val("select tiers from events where id = %s for update", (r["event_id"],), c) or []) if p.get("id") == t.get("id")), None)
+        if pk and pk.get("places"):
+            n = await db.val("""select count(*) from requests where event_id = %s and id <> %s and status = 'agreed' and agreed->>'tierId' = %s""",
+                             (r["event_id"], request_id, t.get("id")), c)
+            if n >= int(pk["places"]):
+                fail(f"The {pk['name']} package is full: all {pk['places']} {'place is' if pk['places'] == 1 else 'places are'} taken. Choose another package.", 409)
         if tiers and not t.get("main"):
             tiers = [{**x, "main": x.get("id") == t.get("id")} for x in tiers]
             await db.run("update requests set tiers = %s, items = %s, returns = %s where id = %s",

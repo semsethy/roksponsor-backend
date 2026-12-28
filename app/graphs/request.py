@@ -24,7 +24,12 @@ def event_block(ev: dict) -> str:
     keep = {k: ev.get(k) for k in ("name", "type", "city", "venue", "start", "end", "guests", "guestsLast", "audience", "age", "description", "offers")}
     keep["needs"] = [n.get("label") for n in ev.get("needs") or [] if n.get("on") is not False]
     if ev.get("tiers"):
-        keep["packages"] = [{k: p.get(k) for k in ("name", "price", "benefits")} for p in ev["tiers"]]
+        keep["packages"] = [{"name": p.get("name"), "price": rules.money_in(p["price"], p.get("currency")) if p.get("price") else None,
+                             "inKind": p.get("kind") == "in_kind", "addOn": bool(p.get("addon")),
+                             "placesLeft": rules.places_left(p, ev.get("taken")), "benefits": [rules.benefit_text(b) for b in p.get("benefits") or []]}
+                            for p in ev["tiers"] if rules.places_left(p, ev.get("taken")) != 0]
+        if ev.get("packageNote"):
+            keep["packageNote"] = ev["packageNote"]
     keep["organizer"] = (ev.get("org") or {}).get("name")
     return f"<event>\n{_j(keep)}\n</event>"
 
@@ -89,7 +94,7 @@ async def t_enforce(s: TierState) -> TierState:
     if ev.get("tiers"):          # the event's own packages: AI only filled in how this sponsor could pay for each
         if not any(t.get("items") for t in raw):
             raw = [{**fallback_tiers(ev, l)[0], "name": p["name"]} for p in ev["tiers"]]
-        tiers = rules.tiers_from_packages(ev["tiers"], raw, l, ev)
+        tiers = rules.tiers_from_packages(ev["tiers"], raw, l, ev, ev.get("taken"))
     else:
         tiers = rules.enforce_tiers(raw, l, ev)
     if not tiers:
